@@ -55,6 +55,8 @@ Jeśli wypisze błąd, przejdź do sekcji „Konfiguracja ręczna” na końcu t
 Zamknij Claude Desktop **całkiem**: kliknij jego ikonę w zasobniku systemowym obok zegara (może być pod strzałką ^) i wybierz **Quit**. Uruchom aplikację ponownie z menu Start.
 W nowym czacie wpisz: `Przygotuj ofertę dla Acme Software`.
 
+Serwer `eventura` **nie pojawia się w „Plugins” ani w katalogu konektorów** (to lokalny serwer z pliku konfiguracji). Szukaj go w „+” przy polu wpisywania w czacie albo w Settings → Developer.
+
 ---
 
 ## Mac
@@ -95,6 +97,8 @@ Jeśli wypisze błąd, przejdź do sekcji „Konfiguracja ręczna” na końcu t
 ### 7. Restart i test
 Zamknij Claude Desktop całkiem (Cmd+Q) i uruchom ponownie. W nowym czacie wpisz: `Przygotuj ofertę dla Acme Software`.
 
+Serwer `eventura` **nie pojawia się w „Plugins” ani w katalogu konektorów** (to lokalny serwer z pliku konfiguracji). Szukaj go w „+” przy polu wpisywania w czacie albo w Settings → Developer.
+
 ---
 
 ## Co wpisać w czacie na próbę
@@ -111,6 +115,7 @@ Wygenerowane oferty i umowy (PDF) zapisują się w folderze `output` w projekcie
 | Objaw | Co zrobić |
 |---|---|
 | W Claude Desktop nie ma narzędzi `eventura` | Zamknij aplikację całkiem (Windows: ikona w zasobniku → Quit, Mac: Cmd+Q) i uruchom ponownie. Sprawdź logi (ścieżki niżej). |
+| Skrypt skończył się `GOTOWE`, ale `eventura` nie ma w „+” w czacie | 1) Zrób pełny restart (ikona w zasobniku → Quit, Mac: Cmd+Q). 2) Zrób `git pull` i uruchom krok 6 jeszcze raz: starsza wersja skryptu zapisywała tylko w jednym pliku konfiguracji, a nowsze instalacje Windowsa czytają plik z `%LOCALAPPDATA%\Claude-Data`. 3) Nie szukaj w „Plugins”. |
 | `setup.py` pisze, że nie znalazł `uv` | Zamknij i otwórz okno poleceń na nowo (krok 4 / 3), potem powtórz krok 6. |
 | `setup.py` pisze błąd połączenia | Sprawdź adres od administratora (cały w jednej linii, bez spacji i nawiasów `[...]`). Projekt Supabase może być uśpiony: poproś administratora o jego wznowienie. |
 | Narzędzia zwracają `DATA_UNAVAILABLE` | Baza jest nieosiągalna (uśpiony projekt Supabase albo brak internetu). |
@@ -128,6 +133,7 @@ Logi serwera: Windows `%APPDATA%\Claude\logs\mcp-server-eventura.log`, Mac `~/Li
 **c) Plik konfiguracji Claude Desktop** (`claude_desktop_config.json`). W niektórych wersjach aplikacji nie ma go w ustawieniach, wtedy:
 - Windows: naciśnij Win+R, wpisz `%APPDATA%\Claude` i Enter (albo wpisz nazwę pliku w wyszukiwarce Windows).
 - Mac: w Finderze Cmd+Shift+G, wpisz `~/Library/Application Support/Claude` i Enter (albo wyszukaj nazwę pliku przez Cmd+Spacja).
+- W nowszych instalacjach Windowsa plik leży w `%LOCALAPPDATA%\Claude-Data\...` (podfolder o losowej nazwie). Znajdziesz go komendą `Get-ChildItem -Path $env:APPDATA, $env:LOCALAPPDATA -Recurse -Filter claude_desktop_config.json -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }`. Jeśli plików jest kilka, wpisz konfigurację do wszystkich.
 - Jeśli pliku nie ma, utwórz go w tym folderze.
 
 Wklej do niego (jeśli coś już jest, dopisz tylko blok `"eventura": { ... }` wewnątrz istniejącego `mcpServers`):
