@@ -1,0 +1,14 @@
+{
+  "version": "2026.11-demo",
+  "max_discount_pct_without_approval": 10,
+  "min_margin_pct_without_approval": 20,
+  "security_oc_threshold_guests": 150,
+  "legal_review_threshold_net_pln": 100000,
+  "max_guests": 2000,
+  "formalities": {
+    "fire_safety_from_guests": 51,
+    "mass_event_building_guests": 300,
+    "mass_event_open_air_guests": 1000,
+    "mass_event_application_days": 30
+  }
+}

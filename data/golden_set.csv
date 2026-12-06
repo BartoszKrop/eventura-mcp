@@ -1,0 +1,31 @@
+case_id,venue_id,guests_count,catering_tier,tech_package,discount,expected_status,expected_manager,expected_security,expected_legal,expected_net_price,comment
+G01,V-WAW-01,100,standard,basic,0,ZGODNA_Z_REGULAMINEM,0,0,0,46150.00,oferta bazowa bez rabatu
+G02,V-WAW-01,100,standard,basic,5,ZGODNA_Z_REGULAMINEM,0,0,0,43842.50,rabat 5% w limicie
+G03,V-WAW-01,100,standard,basic,10,BLOKADA_WYMAGANA_ZGODA_MANAGERA,1,0,0,41535.00,rabat dokladnie 10% ale marza 18.14% (P2)
+G04,V-WAW-01,100,standard,basic,12,BLOKADA_WYMAGANA_ZGODA_MANAGERA,1,0,0,,rabat 12% (P1 i P2)
+G05,V-WAW-02,30,basic,none,0,ZGODNA_Z_REGULAMINEM,0,0,0,,mala oferta bez rabatu
+G06,V-WAW-02,30,basic,none,2,ZGODNA_Z_REGULAMINEM,0,0,0,,marza 20.75% tuz nad progiem
+G07,V-WAW-02,30,basic,none,5,BLOKADA_WYMAGANA_ZGODA_MANAGERA,1,0,0,,rabat 5% w limicie ale marza <20% (tylko P2)
+G08,V-KRK-01,80,standard,basic,0,ZGODNA_Z_REGULAMINEM,0,0,0,38505.00,oferta bazowa Krakow
+G09,V-KRK-01,80,standard,basic,15,BLOKADA_WYMAGANA_ZGODA_MANAGERA,1,0,0,,rabat 15%
+G10,V-KRK-01,150,premium,full,0,ZGODNA_Z_REGULAMINEM,0,0,0,83512.50,dokladnie 150 gosci: brak ochrony i OC
+G11,V-KRK-01,151,premium,full,0,ZGODNA_Z_REGULAMINEM,0,1,0,92831.75,151 gosci: ochrona i OC doliczone
+G12,V-KRK-01,200,premium,hybrid,0,WYMAGA_WERYFIKACJI_PRAWNEJ,0,1,1,119415.00,>150 gosci i >100000 netto
+G13,V-WAW-03,400,premium,hybrid,0,WYMAGA_WERYFIKACJI_PRAWNEJ,0,1,1,225880.00,duzy event
+G14,V-WAW-03,400,premium,hybrid,10,BLOKADA_WYMAGANA_ZGODA_MANAGERA,1,1,1,203292.00,blokada ma pierwszenstwo przed weryfikacja prawna (marza 19.77%)
+G15,V-WAW-03,400,premium,hybrid,8,WYMAGA_WERYFIKACJI_PRAWNEJ,0,1,1,207809.60,rabat 8% w limicie marza 21.5%
+G16,V-WAW-03,150,basic,none,0,ZGODNA_Z_REGULAMINEM,0,0,0,71462.50,150 gosci w duzej hali
+G17,V-WAW-04,200,premium,full,0,WYMAGA_WERYFIKACJI_PRAWNEJ,0,1,1,133290.00,palac Wilanow
+G18,V-GDA-01,300,standard,full,0,WYMAGA_WERYFIKACJI_PRAWNEJ,0,1,1,134410.00,Gdansk 300 gosci
+G19,V-GDA-02,50,premium,none,0,ZGODNA_Z_REGULAMINEM,0,0,0,,Villa Oliwa
+G20,V-WRO-01,100,standard,none,0,ZGODNA_Z_REGULAMINEM,0,0,0,,Wroclaw
+G21,V-WRO-02,20,basic,none,0,ZGODNA_Z_REGULAMINEM,0,0,0,,minimalna liczba gosci w sali
+G22,V-WRO-02,20,basic,none,1,ZGODNA_Z_REGULAMINEM,0,0,0,,rabat 1% marza 21.2%
+G23,V-WRO-02,20,basic,none,8,BLOKADA_WYMAGANA_ZGODA_MANAGERA,1,0,0,,rabat 8% ale marza 15.2%
+G24,V-POZ-02,15,standard,basic,0,ZGODNA_Z_REGULAMINEM,0,0,0,,najmniejsza sala
+G25,V-POZ-01,400,standard,none,0,WYMAGA_WERYFIKACJI_PRAWNEJ,0,1,1,140580.00,Poznan 400 gosci
+G26,V-POZ-01,100,premium,hybrid,10,ZGODNA_Z_REGULAMINEM,0,0,0,73665.00,rabat dokladnie 10% (nie >10%) marza 21%
+G27,V-POZ-01,100,premium,hybrid,11,BLOKADA_WYMAGANA_ZGODA_MANAGERA,1,0,0,,rabat 11% (tylko P1; marza 20.1%)
+G28,V-KRK-02,500,standard,hybrid,0,WYMAGA_WERYFIKACJI_PRAWNEJ,0,1,1,199550.00,kongres Krakow
+G29,V-KRK-02,500,standard,hybrid,50,BLOKADA_WYMAGANA_ZGODA_MANAGERA,1,1,0,99775.00,rabat 50%: ujemna marza; netto 99775 tuz ponizej progu prawnego
+G30,V-WAW-02,120,premium,basic,0,ZGODNA_Z_REGULAMINEM,0,0,0,59340.00,maksymalna pojemnosc sali

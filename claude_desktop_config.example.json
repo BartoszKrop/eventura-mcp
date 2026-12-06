@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "eventura": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "C:\\sciezka\\do\\eventura-mcp",
+        "run",
+        "server.py"
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+[project]
+name = "eventura-mcp"
+version = "0.1.0"
+description = "Asystent Wyceny Eventów B2B (Eventura Sp. z o.o.) - serwer MCP, projekt zaliczeniowy"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp[cli]>=2.0,<3",
+    "reportlab>=4.0",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.1"]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "pypdf>=4.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,33 @@
+{
+  "currency": "PLN",
+  "vat_rate": 0.23,
+  "offer_validity_days": 14,
+  "markup_pct": {
+    "venue": 25,
+    "catering": 45,
+    "tech": 60,
+    "security": 30,
+    "insurance": 20
+  },
+  "catering_tiers": {
+    "basic": {"label": "Catering Basic (przekąski, napoje)", "cost_per_guest": 80},
+    "standard": {"label": "Catering Standard (lunch + kolacja)", "cost_per_guest": 130},
+    "premium": {"label": "Catering Premium (menu degustacyjne, open bar)", "cost_per_guest": 210}
+  },
+  "tech_packages": {
+    "none": {"label": "Bez pakietu technicznego", "cost": 0},
+    "basic": {"label": "Technika Basic (nagłośnienie, projektor)", "cost": 3000},
+    "full": {"label": "Technika Full (scena, światło, nagłośnienie, obsługa)", "cost": 9000},
+    "hybrid": {"label": "Technika Hybrid (Full + streaming wideo)", "cost": 14000}
+  },
+  "security": {
+    "label": "Ochrona wydarzenia",
+    "guests_per_staff": 50,
+    "cost_per_staff": 1200
+  },
+  "insurance_oc": {
+    "label": "Ubezpieczenie OC organizatora",
+    "fixed_cost": 1500,
+    "cost_per_guest": 5
+  }
+}
