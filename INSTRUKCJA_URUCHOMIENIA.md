@@ -164,4 +164,4 @@ Potem restart Claude Desktop (krok 7).
 - Rezerwacje sal: `uv run python scripts/book_venue.py list|add|remove`
 - Obie komendy wymagają w `.env` adresu bazy z rolą administratora (`postgres...`), a nie użytkownika zespołu (`eventura_app...`).
 - Nowa baza lub reset danych demo: `uv run python scripts/seed_db.py --yes` (**kasuje wspólne tabele**).
-- Szybsza konfiguracja dla zespołu: plik `.env.team` z jedną linią `DATABASE_URL=...` włożony do folderu projektu przed krokiem 6 sprawia, że `setup.py` nie pyta o adres. Nie dodawaj go do repozytorium (jest publiczne); jest już w `.gitignore`.
+- Szybsza konfiguracja dla zespołu: plik `env_team.txt` (albo `.env.team`) z jedną linią `DATABASE_URL=...` włożony do folderu projektu przed krokiem 6 sprawia, że `setup.py` nie pyta o adres. Nie dodawaj go do repozytorium (jest publiczne); jest już w `.gitignore`.

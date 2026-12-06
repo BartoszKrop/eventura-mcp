@@ -2,7 +2,7 @@
 
   uv run python scripts/setup.py                      # zapyta o adres bazy
   uv run python scripts/setup.py "postgresql://..."   # adres jako argument
-Jesli w folderze projektu jest plik .env.team (jedna linia DATABASE_URL=...), zostanie uzyty bez pytania.
+Jesli w folderze projektu jest plik .env.team lub env_team.txt (jedna linia DATABASE_URL=...), zostanie uzyty bez pytania.
 
 Robi: (1) zapisuje .env z DATABASE_URL, (2) dodaje wpis "eventura" do claude_desktop_config.json
 (zachowuje inne serwery, robi kopie .bak), (3) sprawdza polaczenie z baza.
@@ -37,11 +37,13 @@ def config_candidates() -> list[Path]:
 def get_url() -> str:
     if len(sys.argv) > 1 and sys.argv[1].strip():
         return sys.argv[1].strip()
-    team = ROOT / ".env.team"
-    if team.exists():
-        for line in team.read_text(encoding="utf-8").splitlines():
-            if line.strip().startswith("DATABASE_URL="):
-                return line.split("=", 1)[1].strip()
+    for name in (".env.team", "env_team.txt"):
+        team = ROOT / name
+        if team.exists():
+            for line in team.read_text(encoding="utf-8-sig").splitlines():
+                if line.strip().startswith("DATABASE_URL="):
+                    print(f"Uzywam adresu bazy z pliku {name}")
+                    return line.split("=", 1)[1].strip()
     print("Wklej adres bazy (zaczyna sie od postgresql://) i nacisnij Enter:")
     return input("> ").strip()
 
