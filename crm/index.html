@@ -16,16 +16,14 @@
     --text-dim: #8891aa;
     --danger: #ef4444;
     --warning: #f59e0b;
+    --info: #3b82f6;
     --radius: 8px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; min-height: 100vh; }
 
   /* LOGIN */
-  #login-screen {
-    display: flex; align-items: center; justify-content: center;
-    min-height: 100vh;
-  }
+  #login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
   .login-box {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: 12px; padding: 40px; width: 340px; text-align: center;
@@ -60,7 +58,7 @@
   }
   .logout-btn:hover { border-color: var(--danger); color: var(--danger); }
 
-  main { padding: 28px 24px; max-width: 1100px; margin: 0 auto; }
+  main { padding: 28px 24px; max-width: 1300px; margin: 0 auto; }
 
   /* TABS */
   .tab { display: none; }
@@ -89,10 +87,10 @@
 
   /* TABLE */
   .table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
-  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
   thead { background: var(--surface2); }
-  th { padding: 10px 14px; text-align: left; color: var(--text-dim); font-weight: 500; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
-  td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { padding: 10px 12px; text-align: left; color: var(--text-dim); font-weight: 500; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
   tr:last-child td { border-bottom: none; }
   tr:hover td { background: rgba(255,255,255,0.02); }
 
@@ -100,18 +98,43 @@
     background: var(--accent-dim); color: var(--accent);
     padding: 2px 8px; border-radius: 4px; font-size: 0.78rem; font-weight: 600; font-family: monospace;
   }
-  .status-badge {
-    padding: 2px 8px; border-radius: 4px; font-size: 0.78rem; font-weight: 600;
+  .badge {
+    padding: 2px 7px; border-radius: 4px; font-size: 0.75rem; font-weight: 600;
   }
-  .status-new { background: #1a3a6b; color: #60a5fa; }
-  .status-offer { background: #1a3a1a; color: var(--accent); }
-  .status-contract { background: #2a1a3a; color: #a78bfa; }
-  .status-won { background: var(--accent-dim); color: var(--accent); }
-  .status-lost { background: #3a1a1a; color: var(--danger); }
+  .badge-yes  { background: #1a3a1a; color: var(--accent); }
+  .badge-no   { background: #2a2a2a; color: var(--text-dim); }
+  .badge-confirmed { background: #1a3a1a; color: var(--accent); }
+  .badge-hold { background: #2a1a0a; color: var(--warning); }
 
   .actions { display: flex; gap: 6px; }
   .loading { color: var(--text-dim); padding: 32px; text-align: center; font-size: 0.9rem; }
   .empty { color: var(--text-dim); padding: 32px; text-align: center; font-size: 0.9rem; }
+
+  /* VENUE CARD */
+  .venue-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
+  .venue-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px; transition: border-color 0.15s;
+  }
+  .venue-card:hover { border-color: var(--accent); }
+  .venue-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .venue-card-name { font-weight: 600; font-size: 1rem; }
+  .venue-id-badge {
+    font-family: monospace; font-size: 0.75rem; background: var(--surface2);
+    color: var(--text-dim); padding: 2px 8px; border-radius: 4px;
+  }
+  .venue-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.82rem; color: var(--text-dim); }
+  .venue-meta span strong { color: var(--text); }
+  .venue-bookings { margin-top: 10px; }
+  .venue-bookings-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 6px; }
+  .booking-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .booking-pill {
+    display: flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 20px; font-size: 0.78rem; font-weight: 500;
+  }
+  .booking-pill.confirmed { background: #1a3a1a; color: var(--accent); border: 1px solid var(--accent-dim); }
+  .booking-pill.hold      { background: #2a1a0a; color: var(--warning); border: 1px solid #5a3a0a; }
+  .no-bookings { font-size: 0.8rem; color: var(--text-dim); }
 
   /* MODAL */
   .modal-bg {
@@ -122,7 +145,7 @@
   .modal-bg.open { display: flex; }
   .modal {
     background: var(--surface); border: 1px solid var(--border);
-    border-radius: 12px; padding: 28px; width: 480px; max-width: 95vw;
+    border-radius: 12px; padding: 28px; width: 580px; max-width: 95vw;
     max-height: 90vh; overflow-y: auto;
   }
   .modal h3 { font-size: 1.1rem; margin-bottom: 20px; }
@@ -136,9 +159,11 @@
   .field input:focus, .field select:focus, .field textarea:focus {
     outline: 2px solid var(--accent); border-color: transparent;
   }
-  .field textarea { resize: vertical; min-height: 80px; font-family: inherit; }
+  .field input:disabled { opacity: 0.5; cursor: not-allowed; }
+  .field textarea { resize: vertical; min-height: 60px; font-family: inherit; }
   .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
   .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
 
   /* RODO NOTICE */
   .rodo-notice {
@@ -147,6 +172,14 @@
     display: flex; align-items: flex-start; gap: 10px;
   }
   .rodo-notice .icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+
+  /* SECTION DIVIDER */
+  .section-label {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--text-dim); border-bottom: 1px solid var(--border);
+    padding-bottom: 6px; margin-bottom: 14px; margin-top: 20px;
+  }
+  .section-label:first-of-type { margin-top: 0; }
 
   /* TOAST */
   #toast {
@@ -180,6 +213,7 @@
     <nav>
       <button class="active" onclick="showTab('contacts', this)">Firmy</button>
       <button onclick="showTab('inquiries', this)">Zapytania</button>
+      <button onclick="showTab('venues', this)">Sale &amp; Terminy</button>
       <button onclick="showTab('persons', this)">🔒 Kontakty osobowe</button>
     </nav>
     <button class="logout-btn" onclick="logout()">Wyloguj</button>
@@ -212,11 +246,33 @@
       <div class="table-wrap">
         <table id="inquiries-table">
           <thead><tr>
-            <th>ID</th><th>Firma (Cn)</th><th>Sala</th><th>Goście</th><th>Data eventu</th><th>Status</th><th>Akcje</th>
+            <th>ID</th>
+            <th>Firma (Cn)</th>
+            <th>Miasto</th>
+            <th>Sala</th>
+            <th>Goście</th>
+            <th>Data eventu</th>
+            <th>Catering</th>
+            <th>Tech</th>
+            <th>Rabat</th>
+            <th>Plener</th>
+            <th>Alkohol</th>
+            <th>Muzyka</th>
+            <th>Dodano</th>
+            <th>Akcje</th>
           </tr></thead>
-          <tbody id="inquiries-body"><tr><td colspan="7" class="loading">Ładowanie...</td></tr></tbody>
+          <tbody id="inquiries-body"><tr><td colspan="14" class="loading">Ładowanie...</td></tr></tbody>
         </table>
       </div>
+    </div>
+
+    <!-- SALE & TERMINY -->
+    <div class="tab" id="tab-venues">
+      <div class="toolbar">
+        <h2>Sale &amp; dostępność</h2>
+        <input class="search-input" placeholder="Szukaj sali..." oninput="filterVenues(this.value)">
+      </div>
+      <div id="venues-container"><p class="loading">Ładowanie...</p></div>
     </div>
 
     <!-- KONTAKTY OSOBOWE -->
@@ -265,16 +321,69 @@
   <div class="modal">
     <h3 id="modal-inquiry-title">Edytuj zapytanie</h3>
     <input type="hidden" id="inquiry-edit-id">
-    <div class="field">
-      <label>ID zapytania</label><input id="iq-id" disabled>
-      <input type="hidden" id="iq-status">
-    </div>
+
+    <div class="section-label">Podstawowe</div>
+    <div class="field"><label>ID zapytania</label><input id="iq-id" disabled></div>
     <div class="field-row">
-      <div class="field"><label>Liczba gości</label><input id="iq-guests" type="number"></div>
+      <div class="field"><label>Liczba gości</label><input id="iq-guests" type="number" min="0"></div>
       <div class="field"><label>Data eventu</label><input id="iq-date" type="date"></div>
     </div>
-    <div class="field"><label>Proponowana sala (venue_id)</label><input id="iq-venue" placeholder="np. V-WAW-01"></div>
-    <div class="field"><label>Miasto</label><textarea id="iq-notes"></textarea></div>
+    <div class="field-row">
+      <div class="field"><label>Miasto</label><input id="iq-city" placeholder="np. Warszawa"></div>
+      <div class="field"><label>Proponowana sala (venue_id)</label><input id="iq-venue" placeholder="np. V-WAW-01"></div>
+    </div>
+
+    <div class="section-label">Oferta &amp; cennik</div>
+    <div class="field-row-3">
+      <div class="field">
+        <label>Catering tier</label>
+        <select id="iq-catering">
+          <option value="">— brak —</option>
+          <option value="basic">Basic</option>
+          <option value="standard">Standard</option>
+          <option value="premium">Premium</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Pakiet tech</label>
+        <select id="iq-tech">
+          <option value="">— brak —</option>
+          <option value="none">Brak</option>
+          <option value="basic">Basic</option>
+          <option value="full">Full</option>
+        </select>
+      </div>
+      <div class="field"><label>Rabat (%)</label><input id="iq-discount" type="number" min="0" max="100" step="0.1" placeholder="0"></div>
+    </div>
+
+    <div class="section-label">Wymagania szczegółowe</div>
+    <div class="field-row-3">
+      <div class="field">
+        <label>Plener (outdoor)</label>
+        <select id="iq-outdoor">
+          <option value="">— nie podano —</option>
+          <option value="true">Tak</option>
+          <option value="false">Nie</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Sprzedaż alkoholu</label>
+        <select id="iq-alcohol">
+          <option value="">— nie podano —</option>
+          <option value="true">Tak</option>
+          <option value="false">Nie</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Muzyka na żywo</label>
+        <select id="iq-music">
+          <option value="">— nie podano —</option>
+          <option value="true">Tak</option>
+          <option value="false">Nie</option>
+        </select>
+      </div>
+    </div>
+
     <div class="modal-actions">
       <button class="btn btn-secondary" onclick="closeModal('inquiry')">Anuluj</button>
       <button class="btn btn-primary" onclick="saveInquiry()">Zapisz</button>
@@ -345,13 +454,14 @@ async function api(method, table, body, id) {
   const pkCol = table === 'contacts'        ? 'contact_id'
               : table === 'inquiries'       ? 'inquiry_id'
               : table === 'offers'          ? 'offer_id'
+              : table === 'venues'          ? 'venue_id'
               : 'id';
-  const url = `${SUPABASE_URL}/rest/v1/${table}${id ? `?${pkCol}=eq.${id}` : ''}`;
+  const url = `${SUPABASE_URL}/rest/v1/${table}${id ? `?${pkCol}=eq.${encodeURIComponent(id)}` : ''}`;
   const headers = {
     'apikey': SUPABASE_KEY,
     'Authorization': `Bearer ${SUPABASE_KEY}`,
     'Content-Type': 'application/json',
-    'Prefer': method === 'POST' ? 'return=representation' : 'return=representation'
+    'Prefer': 'return=representation'
   };
   const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (!res.ok) {
@@ -361,12 +471,13 @@ async function api(method, table, body, id) {
   return method === 'DELETE' ? null : res.json();
 }
 
-async function getAll(table, select = '*') {
-  const orderCol = table === 'contacts' ? 'contact_id'
+async function getAll(table, select = '*', extraParams = '') {
+  const orderCol = table === 'contacts'  ? 'contact_id'
                  : table === 'inquiries' ? 'inquiry_id'
                  : table === 'offers'    ? 'offer_id'
+                 : table === 'venues'    ? 'venue_id'
                  : 'id';
-  const url = `${SUPABASE_URL}/rest/v1/${table}?select=${select}&order=${orderCol}.asc`;
+  const url = `${SUPABASE_URL}/rest/v1/${table}?select=${select}&order=${orderCol}.asc${extraParams}`;
   const res = await fetch(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } });
   if (!res.ok) throw new Error(await res.text());
   return res.json();
@@ -377,6 +488,7 @@ let contactsList = [];
 function loadAll() {
   loadContacts();
   loadInquiries();
+  loadVenues();
   loadPersons();
 }
 
@@ -472,38 +584,45 @@ async function saveContact() {
 let inquiriesList = [];
 async function loadInquiries() {
   const tbody = document.getElementById('inquiries-body');
-  tbody.innerHTML = '<tr><td colspan="7" class="loading">Ładowanie...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="14" class="loading">Ładowanie...</td></tr>';
   try {
     const rows = await getAll('inquiries');
     inquiriesList = rows;
     renderInquiries(rows);
   } catch(e) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty">Błąd: ${e.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="14" class="empty">Błąd: ${e.message}</td></tr>`;
   }
 }
 
-const statusLabels = { new:'Nowe', offer_sent:'Oferta', contract:'Umowa', won:'Wygrany', lost:'Przegrany' };
-const statusClass  = { new:'status-new', offer_sent:'status-offer', contract:'status-contract', won:'status-won', lost:'status-lost' };
+function boolBadge(val) {
+  if (val === true  || val === 'true')  return '<span class="badge badge-yes">Tak</span>';
+  if (val === false || val === 'false') return '<span class="badge badge-no">Nie</span>';
+  return '<span style="color:var(--text-dim);font-size:0.78rem">—</span>';
+}
 
 function renderInquiries(rows) {
   const tbody = document.getElementById('inquiries-body');
-  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">Brak rekordów</td></tr>'; return; }
-  tbody.innerHTML = rows.map(r => {
-    const st = r.status || 'new';
-    return `
-    <tr data-search="c${r.contact_id} ${(r.venue_id||'').toLowerCase()} ${st}">
-      <td style="font-family:monospace;font-size:0.82rem">${esc(r.inquiry_id)}</td>
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="14" class="empty">Brak rekordów</td></tr>'; return; }
+  tbody.innerHTML = rows.map(r => `
+    <tr data-search="c${r.contact_id} ${(r.suggested_venue_id||'').toLowerCase()} ${(r.city||'').toLowerCase()} ${(r.inquiry_id||'').toLowerCase()}">
+      <td style="font-family:monospace;font-size:0.78rem">${esc(r.inquiry_id)}</td>
       <td><span class="token-badge">C${r.contact_id}</span></td>
-      <td>${esc(r.suggested_venue_id||r.venue_id||'—')}</td>
-      <td>${r.guests_count ?? '—'}</td>
-      <td>${r.event_date ? r.event_date.slice(0,10) : '—'}</td>
-      <td><span class="status-badge ${statusClass[st]}">${statusLabels[st]||st}</span></td>
+      <td>${esc(r.city||'—')}</td>
+      <td style="font-size:0.8rem">${esc(r.suggested_venue_id||'—')}</td>
+      <td style="text-align:right">${r.guests_count ?? '—'}</td>
+      <td style="white-space:nowrap">${r.event_date ? r.event_date.slice(0,10) : '—'}</td>
+      <td>${r.catering_tier ? `<span class="badge badge-yes">${esc(r.catering_tier)}</span>` : '<span style="color:var(--text-dim);font-size:0.78rem">—</span>'}</td>
+      <td>${r.tech_package  ? `<span class="badge badge-yes">${esc(r.tech_package)}</span>`  : '<span style="color:var(--text-dim);font-size:0.78rem">—</span>'}</td>
+      <td style="text-align:right">${r.discount != null ? r.discount + '%' : '—'}</td>
+      <td>${boolBadge(r.outdoor)}</td>
+      <td>${boolBadge(r.sells_alcohol)}</td>
+      <td>${boolBadge(r.music)}</td>
+      <td style="color:var(--text-dim);font-size:0.78rem;white-space:nowrap">${r.created_at ? r.created_at.slice(0,10) : '—'}</td>
       <td><div class="actions">
         <button class="btn btn-secondary btn-sm" onclick="editInquiry('${r.inquiry_id}')">Edytuj</button>
         <button class="btn btn-danger btn-sm" onclick="deleteRecord('inquiries', '${r.inquiry_id}', loadInquiries)">Usuń</button>
       </div></td>
-    </tr>`;
-  }).join('');
+    </tr>`).join('');
 }
 
 function editInquiry(id) {
@@ -512,29 +631,117 @@ function editInquiry(id) {
   document.getElementById('modal-inquiry-title').textContent = 'Edytuj zapytanie';
   document.getElementById('inquiry-edit-id').value = r.inquiry_id;
   document.getElementById('iq-id').value = r.inquiry_id;
-  document.getElementById('iq-status').value = r.status || 'new';
-  document.getElementById('iq-guests').value = r.guests_count || '';
+  document.getElementById('iq-guests').value = r.guests_count ?? '';
   document.getElementById('iq-date').value = r.event_date ? r.event_date.slice(0,10) : '';
+  document.getElementById('iq-city').value = r.city || '';
   document.getElementById('iq-venue').value = r.suggested_venue_id || '';
-  document.getElementById('iq-notes').value = r.city || '';
+  document.getElementById('iq-catering').value = r.catering_tier || '';
+  document.getElementById('iq-tech').value = r.tech_package || '';
+  document.getElementById('iq-discount').value = r.discount ?? '';
+  document.getElementById('iq-outdoor').value = r.outdoor != null ? String(r.outdoor) : '';
+  document.getElementById('iq-alcohol').value = r.sells_alcohol != null ? String(r.sells_alcohol) : '';
+  document.getElementById('iq-music').value = r.music != null ? String(r.music) : '';
   document.getElementById('modal-inquiry').classList.add('open');
 }
 
 async function saveInquiry() {
   const id = document.getElementById('inquiry-edit-id').value;
   if (!id) return;
+
+  const parseBool = v => v === 'true' ? true : v === 'false' ? false : null;
+  const disc = document.getElementById('iq-discount').value;
+
   const body = {
-    guests_count: parseInt(document.getElementById('iq-guests').value) || null,
-    event_date: document.getElementById('iq-date').value || null,
+    guests_count:       parseInt(document.getElementById('iq-guests').value) || null,
+    event_date:         document.getElementById('iq-date').value || null,
+    city:               document.getElementById('iq-city').value.trim() || null,
     suggested_venue_id: document.getElementById('iq-venue').value.trim() || null,
-    city: document.getElementById('iq-notes').value.trim() || null,
+    catering_tier:      document.getElementById('iq-catering').value || null,
+    tech_package:       document.getElementById('iq-tech').value || null,
+    discount:           disc !== '' ? parseFloat(disc) : null,
+    outdoor:            parseBool(document.getElementById('iq-outdoor').value),
+    sells_alcohol:      parseBool(document.getElementById('iq-alcohol').value),
+    music:              parseBool(document.getElementById('iq-music').value),
   };
+  // remove null keys to avoid overwriting with null unintentionally if field not shown
+  Object.keys(body).forEach(k => { if (body[k] === null) body[k] = null; }); // keep nulls — intentional clear
+
   try {
     await api('PATCH', 'inquiries', body, id);
     closeModal('inquiry');
     toast('Zapisano zapytanie', 'success');
     loadInquiries();
   } catch(e) { toast('Błąd: ' + e.message, 'error'); }
+}
+
+// ── VENUES & BOOKINGS ─────────────────────────────────────
+let venuesList = [];
+let bookingsMap = {}; // venue_id → [bookings]
+
+async function loadVenues() {
+  const container = document.getElementById('venues-container');
+  container.innerHTML = '<p class="loading">Ładowanie sal...</p>';
+  try {
+    const [venues, bookings] = await Promise.all([
+      getAll('venues'),
+      getAll('bookings', '*', '&order=event_date.asc')
+    ]);
+    venuesList = venues;
+    bookingsMap = {};
+    bookings.forEach(b => {
+      if (!bookingsMap[b.venue_id]) bookingsMap[b.venue_id] = [];
+      bookingsMap[b.venue_id].push(b);
+    });
+    renderVenues(venues);
+  } catch(e) {
+    container.innerHTML = `<p class="empty">Błąd: ${e.message}</p>`;
+  }
+}
+
+function renderVenues(venues) {
+  const container = document.getElementById('venues-container');
+  if (!venues.length) { container.innerHTML = '<p class="empty">Brak sal w bazie</p>'; return; }
+  container.innerHTML = '<div class="venue-cards">' +
+    venues.map(v => {
+      const bks = bookingsMap[v.venue_id] || [];
+      const bookingsHtml = bks.length === 0
+        ? '<span class="no-bookings">Brak rezerwacji</span>'
+        : bks.map(b => `
+            <span class="booking-pill ${b.status}" title="${b.status === 'confirmed' ? 'Potwierdzony' : 'Opcja'}">
+              ${esc(b.event_date)} ${b.status === 'confirmed' ? '✓' : '⏳'}
+            </span>`).join('');
+
+      const feeStr = v.rental_fee != null
+        ? `${Number(v.rental_fee).toLocaleString('pl-PL')} zł` : '—';
+      const perGuest = v.per_guest_fee != null
+        ? ` + ${Number(v.per_guest_fee).toLocaleString('pl-PL')} zł/os.` : '';
+
+      return `
+      <div class="venue-card" data-venue-search="${(v.name||'').toLowerCase()} ${(v.city||'').toLowerCase()} ${(v.venue_id||'').toLowerCase()}">
+        <div class="venue-card-header">
+          <div class="venue-card-name">${esc(v.name)}</div>
+          <div class="venue-id-badge">${esc(v.venue_id)}</div>
+        </div>
+        <div class="venue-meta">
+          <span>📍 <strong>${esc(v.city)}</strong>${v.district ? ' · ' + esc(v.district) : ''}</span>
+          <span>👥 <strong>${v.capacity_min ?? '?'}–${v.capacity_max ?? '?'}</strong> os.</span>
+          <span>💰 <strong>${feeStr}</strong>${perGuest}</span>
+          ${v.features ? `<span title="${esc(v.features)}">⭐ ${esc(v.features.slice(0,40))}${v.features.length > 40 ? '…' : ''}</span>` : ''}
+        </div>
+        <div class="venue-bookings">
+          <div class="venue-bookings-title">Zajęte terminy (${bks.length})</div>
+          <div class="booking-list">${bookingsHtml}</div>
+        </div>
+      </div>`;
+    }).join('') + '</div>';
+}
+
+function filterVenues(q) {
+  const cards = document.querySelectorAll('.venue-card');
+  const lq = q.toLowerCase();
+  cards.forEach(c => {
+    c.style.display = (c.dataset.venueSearch || '').includes(lq) ? '' : 'none';
+  });
 }
 
 // ── PERSONS ───────────────────────────────────────────────
@@ -548,7 +755,7 @@ async function loadPersons() {
     renderPersons(rows);
   } catch(e) {
     if (e.message.includes('does not exist') || e.message.includes('relation')) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty">Tabela <code>contact_persons</code> nie istnieje jeszcze w bazie. Uruchom skrypt SQL poniżej aby ją utworzyć.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">Tabela <code>contact_persons</code> nie istnieje jeszcze w bazie. Uruchom skrypt SQL aby ją utworzyć.</td></tr>';
     } else {
       tbody.innerHTML = `<tr><td colspan="7" class="empty">Błąd: ${e.message}</td></tr>`;
     }
