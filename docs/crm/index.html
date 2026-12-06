@@ -16,13 +16,11 @@
     --text-dim: #8891aa;
     --danger: #ef4444;
     --warning: #f59e0b;
-    --info: #3b82f6;
     --radius: 8px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; min-height: 100vh; }
 
-  /* LOGIN */
   #login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
   .login-box {
     background: var(--surface); border: 1px solid var(--border);
@@ -38,7 +36,6 @@
   .login-box input:focus { outline: 2px solid var(--accent); border-color: transparent; }
   .login-error { color: var(--danger); font-size: 0.82rem; margin-bottom: 10px; min-height: 18px; }
 
-  /* MAIN APP */
   #app { display: none; }
   header {
     background: var(--surface); border-bottom: 1px solid var(--border);
@@ -60,13 +57,25 @@
 
   main { padding: 28px 24px; max-width: 1300px; margin: 0 auto; }
 
-  /* TABS */
   .tab { display: none; }
   .tab.active { display: block; }
 
-  /* TOOLBAR */
   .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
   .toolbar h2 { font-size: 1.2rem; font-weight: 600; flex: 1; }
+
+  /* active filter banner */
+  .filter-banner {
+    display: none; align-items: center; gap: 10px;
+    background: var(--accent-dim); border: 1px solid var(--accent);
+    border-radius: var(--radius); padding: 8px 14px; margin-bottom: 16px;
+    font-size: 0.88rem; color: var(--accent);
+  }
+  .filter-banner.on { display: flex; }
+  .filter-banner button {
+    background: none; border: none; color: var(--accent); cursor: pointer;
+    font-size: 1rem; padding: 0 4px; margin-left: auto;
+  }
+
   .search-input {
     background: var(--surface); border: 1px solid var(--border);
     color: var(--text); padding: 8px 12px; border-radius: var(--radius);
@@ -74,7 +83,6 @@
   }
   .search-input:focus { outline: 2px solid var(--accent); border-color: transparent; }
 
-  /* BTN */
   .btn {
     padding: 8px 16px; border-radius: var(--radius); border: none;
     cursor: pointer; font-size: 0.88rem; font-weight: 500; transition: opacity 0.15s;
@@ -85,7 +93,6 @@
   .btn-danger { background: var(--danger); color: #fff; }
   .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
 
-  /* TABLE */
   .table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
   table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
   thead { background: var(--surface2); }
@@ -94,13 +101,14 @@
   tr:last-child td { border-bottom: none; }
   tr:hover td { background: rgba(255,255,255,0.02); }
 
-  .token-badge {
+  .cid-badge {
     background: var(--accent-dim); color: var(--accent);
     padding: 2px 8px; border-radius: 4px; font-size: 0.78rem; font-weight: 600; font-family: monospace;
+    cursor: pointer; transition: background 0.15s;
   }
-  .badge {
-    padding: 2px 7px; border-radius: 4px; font-size: 0.75rem; font-weight: 600;
-  }
+  .cid-badge:hover { background: #2a8a5e; }
+
+  .badge { padding: 2px 7px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
   .badge-yes  { background: #1a3a1a; color: var(--accent); }
   .badge-no   { background: #2a2a2a; color: var(--text-dim); }
   .badge-confirmed { background: #1a3a1a; color: var(--accent); }
@@ -110,26 +118,26 @@
   .loading { color: var(--text-dim); padding: 32px; text-align: center; font-size: 0.9rem; }
   .empty { color: var(--text-dim); padding: 32px; text-align: center; font-size: 0.9rem; }
 
-  /* VENUE CARD */
+  /* VENUE CARDS */
   .venue-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
   .venue-card {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: 10px; padding: 18px; transition: border-color 0.15s;
   }
-  .venue-card:hover { border-color: var(--accent); }
-  .venue-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .venue-card:hover { border-color: var(--border); }
+  .venue-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 8px; }
   .venue-card-name { font-weight: 600; font-size: 1rem; }
   .venue-id-badge {
     font-family: monospace; font-size: 0.75rem; background: var(--surface2);
-    color: var(--text-dim); padding: 2px 8px; border-radius: 4px;
+    color: var(--text-dim); padding: 2px 8px; border-radius: 4px; white-space: nowrap;
   }
-  .venue-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.82rem; color: var(--text-dim); }
+  .venue-meta { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.82rem; color: var(--text-dim); }
   .venue-meta span strong { color: var(--text); }
-  .venue-bookings { margin-top: 10px; }
+  .venue-actions { display: flex; gap: 6px; margin-bottom: 12px; }
   .venue-bookings-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 6px; }
   .booking-list { display: flex; flex-wrap: wrap; gap: 6px; }
   .booking-pill {
-    display: flex; align-items: center; gap: 5px;
+    display: flex; align-items: center; gap: 4px;
     padding: 3px 9px; border-radius: 20px; font-size: 0.78rem; font-weight: 500;
   }
   .booking-pill.confirmed { background: #1a3a1a; color: var(--accent); border: 1px solid var(--accent-dim); }
@@ -145,7 +153,7 @@
   .modal-bg.open { display: flex; }
   .modal {
     background: var(--surface); border: 1px solid var(--border);
-    border-radius: 12px; padding: 28px; width: 580px; max-width: 95vw;
+    border-radius: 12px; padding: 28px; width: 560px; max-width: 95vw;
     max-height: 90vh; overflow-y: auto;
   }
   .modal h3 { font-size: 1.1rem; margin-bottom: 20px; }
@@ -160,28 +168,15 @@
     outline: 2px solid var(--accent); border-color: transparent;
   }
   .field input:disabled { opacity: 0.5; cursor: not-allowed; }
-  .field textarea { resize: vertical; min-height: 60px; font-family: inherit; }
   .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
   .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
-
-  /* RODO NOTICE */
-  .rodo-notice {
-    background: #1a1a2e; border: 1px solid #3a1a6b; border-radius: var(--radius);
-    padding: 12px 16px; margin-bottom: 20px; font-size: 0.82rem; color: #c4b5fd;
-    display: flex; align-items: flex-start; gap: 10px;
-  }
-  .rodo-notice .icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
-
-  /* SECTION DIVIDER */
   .section-label {
     font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.8px;
     color: var(--text-dim); border-bottom: 1px solid var(--border);
     padding-bottom: 6px; margin-bottom: 14px; margin-top: 20px;
   }
-  .section-label:first-of-type { margin-top: 0; }
 
-  /* TOAST */
   #toast {
     position: fixed; bottom: 24px; right: 24px;
     background: var(--surface); border: 1px solid var(--border);
@@ -211,43 +206,31 @@
   <header>
     <div class="brand">Eventura CRM</div>
     <nav>
-      <button class="active" onclick="showTab('contacts', this)">Firmy</button>
-      <button onclick="showTab('inquiries', this)">Zapytania</button>
-      <button onclick="showTab('venues', this)">Sale &amp; Terminy</button>
-      <button onclick="showTab('persons', this)">🔒 Kontakty osobowe</button>
+      <button class="active" onclick="showTab('inquiries', this)">Zapytania</button>
+      <button onclick="showTab('contacts', this)">Firmy</button>
+      <button onclick="showTab('venues', this)">Sale</button>
+      <button onclick="showTab('persons', this)">🔒 Osoby</button>
     </nav>
     <button class="logout-btn" onclick="logout()">Wyloguj</button>
   </header>
 
   <main>
-    <!-- FIRMY -->
-    <div class="tab active" id="tab-contacts">
-      <div class="toolbar">
-        <h2>Firmy (Contacts)</h2>
-        <input class="search-input" placeholder="Szukaj..." oninput="filterTable('contacts-table', this.value)">
-        <button class="btn btn-primary" onclick="openModal('contact')">+ Dodaj firmę</button>
-      </div>
-      <div class="table-wrap">
-        <table id="contacts-table">
-          <thead><tr>
-            <th>Token</th><th>Nazwa firmy</th><th>Klucz</th><th>Domena e-mail</th><th>Stanowisko</th><th>Akcje</th>
-          </tr></thead>
-          <tbody id="contacts-body"><tr><td colspan="6" class="loading">Ładowanie...</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-
     <!-- ZAPYTANIA -->
-    <div class="tab" id="tab-inquiries">
+    <div class="tab active" id="tab-inquiries">
       <div class="toolbar">
-        <h2>Zapytania (Inquiries)</h2>
+        <h2>Zapytania</h2>
         <input class="search-input" placeholder="Szukaj..." oninput="filterTable('inquiries-table', this.value)">
+      </div>
+      <div class="filter-banner" id="inq-filter-banner">
+        <span id="inq-filter-label"></span>
+        <button onclick="clearInquiryFilter()" title="Wyczyść filtr">✕</button>
       </div>
       <div class="table-wrap">
         <table id="inquiries-table">
           <thead><tr>
             <th>ID</th>
-            <th>Firma (Cn)</th>
+            <th>Customer ID</th>
+            <th>Nazwa firmy</th>
             <th>Miasto</th>
             <th>Sala</th>
             <th>Goście</th>
@@ -255,41 +238,52 @@
             <th>Catering</th>
             <th>Tech</th>
             <th>Rabat</th>
-            <th>Plener</th>
-            <th>Alkohol</th>
-            <th>Muzyka</th>
             <th>Dodano</th>
             <th>Akcje</th>
           </tr></thead>
-          <tbody id="inquiries-body"><tr><td colspan="14" class="loading">Ładowanie...</td></tr></tbody>
+          <tbody id="inquiries-body"><tr><td colspan="12" class="loading">Ładowanie...</td></tr></tbody>
         </table>
       </div>
     </div>
 
-    <!-- SALE & TERMINY -->
+    <!-- FIRMY -->
+    <div class="tab" id="tab-contacts">
+      <div class="toolbar">
+        <h2>Firmy</h2>
+        <input class="search-input" placeholder="Szukaj..." oninput="filterTable('contacts-table', this.value)">
+        <button class="btn btn-primary" onclick="openContactModal()">+ Dodaj firmę</button>
+      </div>
+      <div class="table-wrap">
+        <table id="contacts-table">
+          <thead><tr>
+            <th>Customer ID</th><th>Nazwa firmy</th><th>Klucz</th><th>Zapytania</th><th>Akcje</th>
+          </tr></thead>
+          <tbody id="contacts-body"><tr><td colspan="5" class="loading">Ładowanie...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SALE -->
     <div class="tab" id="tab-venues">
       <div class="toolbar">
-        <h2>Sale &amp; dostępność</h2>
+        <h2>Sale</h2>
         <input class="search-input" placeholder="Szukaj sali..." oninput="filterVenues(this.value)">
+        <button class="btn btn-primary" onclick="openVenueModal()">+ Dodaj salę</button>
       </div>
       <div id="venues-container"><p class="loading">Ładowanie...</p></div>
     </div>
 
-    <!-- KONTAKTY OSOBOWE -->
+    <!-- OSOBY -->
     <div class="tab" id="tab-persons">
-      <div class="rodo-notice">
-        <span class="icon">🛡️</span>
-        <span><strong>Dane osobowe — tylko ten interfejs.</strong> Imiona, nazwiska i dane kontaktowe przechowywane są wyłącznie tutaj. Czat AI oraz serwer MCP nie mają do nich dostępu. Tabela <code>contact_persons</code> jest niedostępna dla żadnego narzędzia AI.</span>
-      </div>
       <div class="toolbar">
-        <h2>Kontakty osobowe</h2>
+        <h2>🔒 Kontakty osobowe</h2>
         <input class="search-input" placeholder="Szukaj..." oninput="filterTable('persons-table', this.value)">
-        <button class="btn btn-primary" onclick="openModal('person')">+ Dodaj osobę</button>
+        <button class="btn btn-primary" onclick="openPersonModal()">+ Dodaj osobę</button>
       </div>
       <div class="table-wrap">
         <table id="persons-table">
           <thead><tr>
-            <th>Firma (Cn)</th><th>Imię</th><th>Nazwisko</th><th>Telefon</th><th>E-mail osobisty</th><th>Uwagi</th><th>Akcje</th>
+            <th>Customer ID</th><th>Imię</th><th>Nazwisko</th><th>Telefon</th><th>E-mail</th><th>Uwagi</th><th>Akcje</th>
           </tr></thead>
           <tbody id="persons-body"><tr><td colspan="7" class="loading">Ładowanie...</td></tr></tbody>
         </table>
@@ -304,11 +298,7 @@
     <h3 id="modal-contact-title">Dodaj firmę</h3>
     <input type="hidden" id="contact-edit-id">
     <div class="field"><label>Nazwa firmy *</label><input id="cf-company" placeholder="np. Acme Sp. z o.o."></div>
-    <div class="field-row">
-      <div class="field"><label>Klucz (company_key)</label><input id="cf-key" placeholder="generowany automatycznie"></div>
-      <div class="field"><label>Domena e-mail</label><input id="cf-domain" placeholder="np. acme.pl"></div>
-    </div>
-    <div class="field"><label>Stanowisko kontaktu</label><input id="cf-role" placeholder="np. Dyrektor HR"></div>
+    <div class="field"><label>Klucz (company_key)</label><input id="cf-key" placeholder="generowany automatycznie"></div>
     <div class="modal-actions">
       <button class="btn btn-secondary" onclick="closeModal('contact')">Anuluj</button>
       <button class="btn btn-primary" onclick="saveContact()">Zapisz</button>
@@ -321,22 +311,20 @@
   <div class="modal">
     <h3 id="modal-inquiry-title">Edytuj zapytanie</h3>
     <input type="hidden" id="inquiry-edit-id">
-
-    <div class="section-label">Podstawowe</div>
     <div class="field"><label>ID zapytania</label><input id="iq-id" disabled></div>
+    <div class="section-label">Podstawowe</div>
     <div class="field-row">
       <div class="field"><label>Liczba gości</label><input id="iq-guests" type="number" min="0"></div>
       <div class="field"><label>Data eventu</label><input id="iq-date" type="date"></div>
     </div>
     <div class="field-row">
       <div class="field"><label>Miasto</label><input id="iq-city" placeholder="np. Warszawa"></div>
-      <div class="field"><label>Proponowana sala (venue_id)</label><input id="iq-venue" placeholder="np. V-WAW-01"></div>
+      <div class="field"><label>Sala (venue_id)</label><input id="iq-venue" placeholder="np. V-WAW-01"></div>
     </div>
-
-    <div class="section-label">Oferta &amp; cennik</div>
+    <div class="section-label">Oferta</div>
     <div class="field-row-3">
       <div class="field">
-        <label>Catering tier</label>
+        <label>Catering</label>
         <select id="iq-catering">
           <option value="">— brak —</option>
           <option value="basic">Basic</option>
@@ -355,38 +343,38 @@
       </div>
       <div class="field"><label>Rabat (%)</label><input id="iq-discount" type="number" min="0" max="100" step="0.1" placeholder="0"></div>
     </div>
-
-    <div class="section-label">Wymagania szczegółowe</div>
-    <div class="field-row-3">
-      <div class="field">
-        <label>Plener (outdoor)</label>
-        <select id="iq-outdoor">
-          <option value="">— nie podano —</option>
-          <option value="true">Tak</option>
-          <option value="false">Nie</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Sprzedaż alkoholu</label>
-        <select id="iq-alcohol">
-          <option value="">— nie podano —</option>
-          <option value="true">Tak</option>
-          <option value="false">Nie</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Muzyka na żywo</label>
-        <select id="iq-music">
-          <option value="">— nie podano —</option>
-          <option value="true">Tak</option>
-          <option value="false">Nie</option>
-        </select>
-      </div>
-    </div>
-
     <div class="modal-actions">
       <button class="btn btn-secondary" onclick="closeModal('inquiry')">Anuluj</button>
       <button class="btn btn-primary" onclick="saveInquiry()">Zapisz</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Sala -->
+<div class="modal-bg" id="modal-venue">
+  <div class="modal">
+    <h3 id="modal-venue-title">Dodaj salę</h3>
+    <input type="hidden" id="venue-edit-id">
+    <div class="field-row">
+      <div class="field"><label>ID sali *</label><input id="vf-id" placeholder="np. V-WAW-01"></div>
+      <div class="field"><label>Nazwa sali *</label><input id="vf-name" placeholder="np. Pałac Wilanów"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Miasto *</label><input id="vf-city" placeholder="np. Warszawa"></div>
+      <div class="field"><label>Dzielnica</label><input id="vf-district" placeholder="np. Wilanów"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Goście min</label><input id="vf-capmin" type="number" min="0" placeholder="50"></div>
+      <div class="field"><label>Goście max</label><input id="vf-capmax" type="number" min="0" placeholder="200"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Opłata bazowa (zł)</label><input id="vf-rental" type="number" min="0" step="100" placeholder="5000"></div>
+      <div class="field"><label>Opłata per gość (zł)</label><input id="vf-perguest" type="number" min="0" step="10" placeholder="150"></div>
+    </div>
+    <div class="field"><label>Cechy / udogodnienia</label><input id="vf-features" placeholder="np. parking, klimatyzacja, ogród"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('venue')">Anuluj</button>
+      <button class="btn btn-primary" onclick="saveVenue()">Zapisz</button>
     </div>
   </div>
 </div>
@@ -396,8 +384,11 @@
   <div class="modal">
     <h3 id="modal-person-title">Dodaj kontakt osobowy</h3>
     <input type="hidden" id="person-edit-id">
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:0.82rem;color:var(--text-dim)">
+      💡 Customer ID znajdziesz w tabeli <strong style="color:var(--text)">Firmy</strong> — zielona etykieta C123. Każda osoba musi być przypisana do firmy.
+    </div>
     <div class="field">
-      <label>Firma (Cn) *</label>
+      <label>Firma (Customer ID) *</label>
       <select id="pf-contact-id"><option value="">— wybierz firmę —</option></select>
     </div>
     <div class="field-row">
@@ -408,7 +399,7 @@
       <div class="field"><label>Telefon</label><input id="pf-phone" placeholder="+48 600 000 000"></div>
       <div class="field"><label>E-mail</label><input id="pf-email" placeholder="jan@firma.pl"></div>
     </div>
-    <div class="field"><label>Uwagi</label><textarea id="pf-notes" placeholder="Preferowane godziny kontaktu, język..."></textarea></div>
+    <div class="field"><label>Uwagi</label><textarea id="pf-notes" placeholder="Preferowane godziny kontaktu..."></textarea></div>
     <div class="modal-actions">
       <button class="btn btn-secondary" onclick="closeModal('person')">Anuluj</button>
       <button class="btn btn-primary" onclick="savePerson()">Zapisz</button>
@@ -451,76 +442,74 @@ function showTab(name, btn) {
 
 // ── API ───────────────────────────────────────────────────
 async function api(method, table, body, id) {
-  const pkCol = table === 'contacts'        ? 'contact_id'
-              : table === 'inquiries'       ? 'inquiry_id'
-              : table === 'offers'          ? 'offer_id'
-              : table === 'venues'          ? 'venue_id'
+  const pkCol = table === 'contacts' ? 'contact_id'
+              : table === 'inquiries' ? 'inquiry_id'
+              : table === 'venues'    ? 'venue_id'
               : 'id';
-  const url = `${SUPABASE_URL}/rest/v1/${table}${id ? `?${pkCol}=eq.${encodeURIComponent(id)}` : ''}`;
+  const url = `${SUPABASE_URL}/rest/v1/${table}${id != null ? `?${pkCol}=eq.${encodeURIComponent(id)}` : ''}`;
   const headers = {
-    'apikey': SUPABASE_KEY,
-    'Authorization': `Bearer ${SUPABASE_KEY}`,
-    'Content-Type': 'application/json',
-    'Prefer': 'return=representation'
+    'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`,
+    'Content-Type': 'application/json', 'Prefer': 'return=representation'
   };
   const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(err);
-  }
+  if (!res.ok) throw new Error(await res.text());
   return method === 'DELETE' ? null : res.json();
 }
 
-async function getAll(table, select = '*', extraParams = '') {
+async function getAll(table, extraParams = '') {
   const orderCol = table === 'contacts'  ? 'contact_id'
                  : table === 'inquiries' ? 'inquiry_id'
-                 : table === 'offers'    ? 'offer_id'
                  : table === 'venues'    ? 'venue_id'
                  : 'id';
-  const url = `${SUPABASE_URL}/rest/v1/${table}?select=${select}&order=${orderCol}.asc${extraParams}`;
+  const url = `${SUPABASE_URL}/rest/v1/${table}?select=*&order=${orderCol}.asc${extraParams}`;
   const res = await fetch(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } });
   if (!res.ok) throw new Error(await res.text());
   return res.json();
 }
 
 // ── LOAD ALL ──────────────────────────────────────────────
-let contactsList = [];
-function loadAll() {
-  loadContacts();
-  loadInquiries();
-  loadVenues();
-  loadPersons();
-}
+let contactsList = [], inquiriesList = [], venuesList = [], bookingsMap = {}, personsList = [];
+function loadAll() { loadContacts(); loadInquiries(); loadVenues(); loadPersons(); }
 
 // ── CONTACTS ──────────────────────────────────────────────
 async function loadContacts() {
   const tbody = document.getElementById('contacts-body');
-  tbody.innerHTML = '<tr><td colspan="6" class="loading">Ładowanie...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="5" class="loading">Ładowanie...</td></tr>';
   try {
     const rows = await getAll('contacts');
     contactsList = rows;
     renderContacts(rows);
     populateContactSelect(rows);
   } catch(e) {
-    tbody.innerHTML = `<tr><td colspan="6" class="empty">Błąd: ${e.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="empty">Błąd: ${e.message}</td></tr>`;
   }
+}
+
+function countInquiries(contactId) {
+  return inquiriesList.filter(i => i.contact_id === contactId).length;
 }
 
 function renderContacts(rows) {
   const tbody = document.getElementById('contacts-body');
-  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty">Brak rekordów</td></tr>'; return; }
-  tbody.innerHTML = rows.map(r => `
-    <tr data-search="${(r.company||'').toLowerCase()} ${(r.company_key||'').toLowerCase()} ${(r.email_domain||'').toLowerCase()}">
-      <td><span class="token-badge">C${r.contact_id}</span></td>
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty">Brak rekordów</td></tr>'; return; }
+  tbody.innerHTML = rows.map(r => {
+    const cnt = countInquiries(r.contact_id);
+    return `
+    <tr data-search="${(r.company||'').toLowerCase()} ${(r.company_key||'').toLowerCase()}">
+      <td><span class="cid-badge" onclick="filterByContact(${r.contact_id}, '${esc(r.company)}')">C${r.contact_id}</span></td>
       <td>${esc(r.company)}</td>
       <td style="color:var(--text-dim);font-size:0.8rem">${esc(r.company_key||'')}</td>
-      <td>${esc(r.email_domain||'')}</td>
-      <td>${esc(r.role_title||'')}</td>
+      <td>
+        ${cnt > 0
+          ? `<button class="btn btn-secondary btn-sm" onclick="filterByContact(${r.contact_id}, '${esc(r.company)}')">${cnt} zapytań →</button>`
+          : `<span style="color:var(--text-dim);font-size:0.82rem">brak</span>`}
+      </td>
       <td><div class="actions">
         <button class="btn btn-secondary btn-sm" onclick="editContact(${r.contact_id})">Edytuj</button>
         <button class="btn btn-danger btn-sm" onclick="deleteRecord('contacts', ${r.contact_id}, loadContacts)">Usuń</button>
       </div></td>
-    </tr>`).join('');
+    </tr>`;
+  }).join('');
 }
 
 function populateContactSelect(rows) {
@@ -529,20 +518,13 @@ function populateContactSelect(rows) {
     rows.map(r => `<option value="${r.contact_id}">C${r.contact_id} — ${esc(r.company)}</option>`).join('');
 }
 
-function openModal(type) {
-  if (type === 'contact') {
-    document.getElementById('modal-contact-title').textContent = 'Dodaj firmę';
-    document.getElementById('contact-edit-id').value = '';
-    ['cf-company','cf-key','cf-domain','cf-role'].forEach(id => document.getElementById(id).value = '');
-  } else if (type === 'person') {
-    document.getElementById('modal-person-title').textContent = 'Dodaj kontakt osobowy';
-    document.getElementById('person-edit-id').value = '';
-    ['pf-first','pf-last','pf-phone','pf-email','pf-notes'].forEach(id => document.getElementById(id).value = '');
-    document.getElementById('pf-contact-id').value = '';
-  }
-  document.getElementById('modal-' + type).classList.add('open');
+function openContactModal() {
+  document.getElementById('modal-contact-title').textContent = 'Dodaj firmę';
+  document.getElementById('contact-edit-id').value = '';
+  document.getElementById('cf-company').value = '';
+  document.getElementById('cf-key').value = '';
+  document.getElementById('modal-contact').classList.add('open');
 }
-function closeModal(type) { document.getElementById('modal-' + type).classList.remove('open'); }
 
 function editContact(id) {
   const r = contactsList.find(c => c.contact_id === id);
@@ -551,8 +533,6 @@ function editContact(id) {
   document.getElementById('contact-edit-id').value = r.contact_id;
   document.getElementById('cf-company').value = r.company || '';
   document.getElementById('cf-key').value = r.company_key || '';
-  document.getElementById('cf-domain').value = r.email_domain || '';
-  document.getElementById('cf-role').value = r.role_title || '';
   document.getElementById('modal-contact').classList.add('open');
 }
 
@@ -562,61 +542,77 @@ async function saveContact() {
   if (!company) { toast('Nazwa firmy jest wymagana', 'error'); return; }
   const key = document.getElementById('cf-key').value.trim() ||
     company.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
-  const body = {
-    company,
-    company_key: key,
-    email_domain: document.getElementById('cf-domain').value.trim() || null,
-    role_title: document.getElementById('cf-role').value.trim() || null,
-  };
+  const body = { company, company_key: key };
   try {
-    if (id) {
-      await api('PATCH', 'contacts', body, id);
-    } else {
-      await api('POST', 'contacts', body);
-    }
+    const result = await (id ? api('PATCH', 'contacts', body, id) : api('POST', 'contacts', body));
     closeModal('contact');
-    toast('Zapisano firmę', 'success');
+    if (!id && result && result[0]) {
+      const cid = result[0].contact_id;
+      toastLong(`Firma zapisana. Customer ID: C${cid} — użyj go w zakładce Osoby.`);
+    } else {
+      toast('Zapisano firmę', 'success');
+    }
     loadContacts();
   } catch(e) { toast('Błąd: ' + e.message, 'error'); }
 }
 
+// ── INQUIRY FILTER BY CONTACT ─────────────────────────────
+let activeContactFilter = null;
+
+function filterByContact(contactId, companyName) {
+  activeContactFilter = contactId;
+  document.getElementById('inq-filter-label').textContent = `Wyświetlane: zapytania od „${companyName}" (C${contactId})`;
+  document.getElementById('inq-filter-banner').classList.add('on');
+  renderInquiries(inquiriesList);
+  // switch to inquiries tab
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-inquiries').classList.add('active');
+  document.querySelector('nav button').classList.add('active');
+}
+
+function clearInquiryFilter() {
+  activeContactFilter = null;
+  document.getElementById('inq-filter-banner').classList.remove('on');
+  renderInquiries(inquiriesList);
+}
+
 // ── INQUIRIES ─────────────────────────────────────────────
-let inquiriesList = [];
 async function loadInquiries() {
   const tbody = document.getElementById('inquiries-body');
-  tbody.innerHTML = '<tr><td colspan="14" class="loading">Ładowanie...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="12" class="loading">Ładowanie...</td></tr>';
   try {
     const rows = await getAll('inquiries');
     inquiriesList = rows;
     renderInquiries(rows);
   } catch(e) {
-    tbody.innerHTML = `<tr><td colspan="14" class="empty">Błąd: ${e.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="12" class="empty">Błąd: ${e.message}</td></tr>`;
   }
 }
 
-function boolBadge(val) {
-  if (val === true  || val === 'true')  return '<span class="badge badge-yes">Tak</span>';
-  if (val === false || val === 'false') return '<span class="badge badge-no">Nie</span>';
-  return '<span style="color:var(--text-dim);font-size:0.78rem">—</span>';
+function getCompanyName(contactId) {
+  const c = contactsList.find(x => x.contact_id === contactId);
+  return c ? c.company : '—';
 }
 
 function renderInquiries(rows) {
   const tbody = document.getElementById('inquiries-body');
-  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="14" class="empty">Brak rekordów</td></tr>'; return; }
-  tbody.innerHTML = rows.map(r => `
+  const filtered = activeContactFilter != null
+    ? rows.filter(r => r.contact_id === activeContactFilter)
+    : rows;
+  if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="12" class="empty">Brak zapytań</td></tr>'; return; }
+  tbody.innerHTML = filtered.map(r => `
     <tr data-search="c${r.contact_id} ${(r.suggested_venue_id||'').toLowerCase()} ${(r.city||'').toLowerCase()} ${(r.inquiry_id||'').toLowerCase()}">
       <td style="font-family:monospace;font-size:0.78rem">${esc(r.inquiry_id)}</td>
-      <td><span class="token-badge">C${r.contact_id}</span></td>
+      <td><span class="cid-badge" onclick="filterByContact(${r.contact_id}, '${esc(getCompanyName(r.contact_id))}')">C${r.contact_id}</span></td>
+      <td style="font-size:0.85rem">${esc(getCompanyName(r.contact_id))}</td>
       <td>${esc(r.city||'—')}</td>
-      <td style="font-size:0.8rem">${esc(r.suggested_venue_id||'—')}</td>
+      <td style="font-size:0.8rem;font-family:monospace">${esc(r.suggested_venue_id||'—')}</td>
       <td style="text-align:right">${r.guests_count ?? '—'}</td>
       <td style="white-space:nowrap">${r.event_date ? r.event_date.slice(0,10) : '—'}</td>
-      <td>${r.catering_tier ? `<span class="badge badge-yes">${esc(r.catering_tier)}</span>` : '<span style="color:var(--text-dim);font-size:0.78rem">—</span>'}</td>
-      <td>${r.tech_package  ? `<span class="badge badge-yes">${esc(r.tech_package)}</span>`  : '<span style="color:var(--text-dim);font-size:0.78rem">—</span>'}</td>
+      <td>${r.catering_tier ? `<span class="badge badge-yes">${esc(r.catering_tier)}</span>` : '<span style="color:var(--text-dim)">—</span>'}</td>
+      <td>${r.tech_package  ? `<span class="badge badge-yes">${esc(r.tech_package)}</span>`  : '<span style="color:var(--text-dim)">—</span>'}</td>
       <td style="text-align:right">${r.discount != null ? r.discount + '%' : '—'}</td>
-      <td>${boolBadge(r.outdoor)}</td>
-      <td>${boolBadge(r.sells_alcohol)}</td>
-      <td>${boolBadge(r.music)}</td>
       <td style="color:var(--text-dim);font-size:0.78rem;white-space:nowrap">${r.created_at ? r.created_at.slice(0,10) : '—'}</td>
       <td><div class="actions">
         <button class="btn btn-secondary btn-sm" onclick="editInquiry('${r.inquiry_id}')">Edytuj</button>
@@ -638,19 +634,13 @@ function editInquiry(id) {
   document.getElementById('iq-catering').value = r.catering_tier || '';
   document.getElementById('iq-tech').value = r.tech_package || '';
   document.getElementById('iq-discount').value = r.discount ?? '';
-  document.getElementById('iq-outdoor').value = r.outdoor != null ? String(r.outdoor) : '';
-  document.getElementById('iq-alcohol').value = r.sells_alcohol != null ? String(r.sells_alcohol) : '';
-  document.getElementById('iq-music').value = r.music != null ? String(r.music) : '';
   document.getElementById('modal-inquiry').classList.add('open');
 }
 
 async function saveInquiry() {
   const id = document.getElementById('inquiry-edit-id').value;
   if (!id) return;
-
-  const parseBool = v => v === 'true' ? true : v === 'false' ? false : null;
   const disc = document.getElementById('iq-discount').value;
-
   const body = {
     guests_count:       parseInt(document.getElementById('iq-guests').value) || null,
     event_date:         document.getElementById('iq-date').value || null,
@@ -659,13 +649,7 @@ async function saveInquiry() {
     catering_tier:      document.getElementById('iq-catering').value || null,
     tech_package:       document.getElementById('iq-tech').value || null,
     discount:           disc !== '' ? parseFloat(disc) : null,
-    outdoor:            parseBool(document.getElementById('iq-outdoor').value),
-    sells_alcohol:      parseBool(document.getElementById('iq-alcohol').value),
-    music:              parseBool(document.getElementById('iq-music').value),
   };
-  // remove null keys to avoid overwriting with null unintentionally if field not shown
-  Object.keys(body).forEach(k => { if (body[k] === null) body[k] = null; }); // keep nulls — intentional clear
-
   try {
     await api('PATCH', 'inquiries', body, id);
     closeModal('inquiry');
@@ -674,17 +658,14 @@ async function saveInquiry() {
   } catch(e) { toast('Błąd: ' + e.message, 'error'); }
 }
 
-// ── VENUES & BOOKINGS ─────────────────────────────────────
-let venuesList = [];
-let bookingsMap = {}; // venue_id → [bookings]
-
+// ── VENUES ────────────────────────────────────────────────
 async function loadVenues() {
   const container = document.getElementById('venues-container');
-  container.innerHTML = '<p class="loading">Ładowanie sal...</p>';
+  container.innerHTML = '<p class="loading">Ładowanie...</p>';
   try {
     const [venues, bookings] = await Promise.all([
       getAll('venues'),
-      getAll('bookings', '*', '&order=event_date.asc')
+      getAll('bookings', '&order=event_date.asc')
     ]);
     venuesList = venues;
     bookingsMap = {};
@@ -706,16 +687,9 @@ function renderVenues(venues) {
       const bks = bookingsMap[v.venue_id] || [];
       const bookingsHtml = bks.length === 0
         ? '<span class="no-bookings">Brak rezerwacji</span>'
-        : bks.map(b => `
-            <span class="booking-pill ${b.status}" title="${b.status === 'confirmed' ? 'Potwierdzony' : 'Opcja'}">
-              ${esc(b.event_date)} ${b.status === 'confirmed' ? '✓' : '⏳'}
-            </span>`).join('');
-
-      const feeStr = v.rental_fee != null
-        ? `${Number(v.rental_fee).toLocaleString('pl-PL')} zł` : '—';
-      const perGuest = v.per_guest_fee != null
-        ? ` + ${Number(v.per_guest_fee).toLocaleString('pl-PL')} zł/os.` : '';
-
+        : bks.map(b => `<span class="booking-pill ${b.status}">${esc(b.event_date)} ${b.status === 'confirmed' ? '✓' : '⏳'}</span>`).join('');
+      const feeStr = v.rental_fee != null ? `${Number(v.rental_fee).toLocaleString('pl-PL')} zł` : '—';
+      const perGuest = v.per_guest_fee != null ? ` + ${Number(v.per_guest_fee).toLocaleString('pl-PL')} zł/os.` : '';
       return `
       <div class="venue-card" data-venue-search="${(v.name||'').toLowerCase()} ${(v.city||'').toLowerCase()} ${(v.venue_id||'').toLowerCase()}">
         <div class="venue-card-header">
@@ -726,26 +700,80 @@ function renderVenues(venues) {
           <span>📍 <strong>${esc(v.city)}</strong>${v.district ? ' · ' + esc(v.district) : ''}</span>
           <span>👥 <strong>${v.capacity_min ?? '?'}–${v.capacity_max ?? '?'}</strong> os.</span>
           <span>💰 <strong>${feeStr}</strong>${perGuest}</span>
-          ${v.features ? `<span title="${esc(v.features)}">⭐ ${esc(v.features.slice(0,40))}${v.features.length > 40 ? '…' : ''}</span>` : ''}
+          ${v.features ? `<span>⭐ ${esc(v.features.slice(0,50))}${v.features.length>50?'…':''}</span>` : ''}
         </div>
-        <div class="venue-bookings">
-          <div class="venue-bookings-title">Zajęte terminy (${bks.length})</div>
-          <div class="booking-list">${bookingsHtml}</div>
+        <div class="venue-actions">
+          <button class="btn btn-secondary btn-sm" onclick="editVenue('${esc(v.venue_id)}')">Edytuj</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteRecord('venues', '${esc(v.venue_id)}', loadVenues)">Usuń</button>
         </div>
+        <div class="venue-bookings-title">Zajęte terminy (${bks.length})</div>
+        <div class="booking-list">${bookingsHtml}</div>
       </div>`;
     }).join('') + '</div>';
 }
 
 function filterVenues(q) {
-  const cards = document.querySelectorAll('.venue-card');
-  const lq = q.toLowerCase();
-  cards.forEach(c => {
-    c.style.display = (c.dataset.venueSearch || '').includes(lq) ? '' : 'none';
+  document.querySelectorAll('.venue-card').forEach(c => {
+    c.style.display = (c.dataset.venueSearch||'').includes(q.toLowerCase()) ? '' : 'none';
   });
 }
 
+function openVenueModal() {
+  document.getElementById('modal-venue-title').textContent = 'Dodaj salę';
+  document.getElementById('venue-edit-id').value = '';
+  ['vf-id','vf-name','vf-city','vf-district','vf-capmin','vf-capmax','vf-rental','vf-perguest','vf-features']
+    .forEach(id => document.getElementById(id).value = '');
+  document.getElementById('vf-id').disabled = false;
+  document.getElementById('modal-venue').classList.add('open');
+}
+
+function editVenue(id) {
+  const v = venuesList.find(x => x.venue_id === id);
+  if (!v) return;
+  document.getElementById('modal-venue-title').textContent = 'Edytuj salę';
+  document.getElementById('venue-edit-id').value = v.venue_id;
+  document.getElementById('vf-id').value = v.venue_id;
+  document.getElementById('vf-id').disabled = true; // ID nie do zmiany
+  document.getElementById('vf-name').value = v.name || '';
+  document.getElementById('vf-city').value = v.city || '';
+  document.getElementById('vf-district').value = v.district || '';
+  document.getElementById('vf-capmin').value = v.capacity_min ?? '';
+  document.getElementById('vf-capmax').value = v.capacity_max ?? '';
+  document.getElementById('vf-rental').value = v.rental_fee ?? '';
+  document.getElementById('vf-perguest').value = v.per_guest_fee ?? '';
+  document.getElementById('vf-features').value = v.features || '';
+  document.getElementById('modal-venue').classList.add('open');
+}
+
+async function saveVenue() {
+  const editId = document.getElementById('venue-edit-id').value;
+  const venueId = document.getElementById('vf-id').value.trim();
+  const name = document.getElementById('vf-name').value.trim();
+  const city = document.getElementById('vf-city').value.trim();
+  if (!venueId || !name || !city) { toast('ID, nazwa i miasto są wymagane', 'error'); return; }
+  const city_norm = city.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+  const body = {
+    name, city, city_norm,
+    district:      document.getElementById('vf-district').value.trim() || null,
+    capacity_min:  parseInt(document.getElementById('vf-capmin').value) || 0,
+    capacity_max:  parseInt(document.getElementById('vf-capmax').value) || 0,
+    rental_fee:    parseFloat(document.getElementById('vf-rental').value) || 0,
+    per_guest_fee: parseFloat(document.getElementById('vf-perguest').value) || 0,
+    features:      document.getElementById('vf-features').value.trim() || null,
+  };
+  try {
+    if (editId) {
+      await api('PATCH', 'venues', body, editId);
+    } else {
+      await api('POST', 'venues', { venue_id: venueId, ...body });
+    }
+    closeModal('venue');
+    toast('Zapisano salę', 'success');
+    loadVenues();
+  } catch(e) { toast('Błąd: ' + e.message, 'error'); }
+}
+
 // ── PERSONS ───────────────────────────────────────────────
-let personsList = [];
 async function loadPersons() {
   const tbody = document.getElementById('persons-body');
   tbody.innerHTML = '<tr><td colspan="7" class="loading">Ładowanie...</td></tr>';
@@ -755,7 +783,7 @@ async function loadPersons() {
     renderPersons(rows);
   } catch(e) {
     if (e.message.includes('does not exist') || e.message.includes('relation')) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty">Tabela <code>contact_persons</code> nie istnieje jeszcze w bazie. Uruchom skrypt SQL aby ją utworzyć.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">Tabela <code>contact_persons</code> nie istnieje — uruchom skrypt SQL aby ją utworzyć.</td></tr>';
     } else {
       tbody.innerHTML = `<tr><td colspan="7" class="empty">Błąd: ${e.message}</td></tr>`;
     }
@@ -767,7 +795,7 @@ function renderPersons(rows) {
   if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">Brak rekordów</td></tr>'; return; }
   tbody.innerHTML = rows.map(r => `
     <tr data-search="${(r.first_name||'').toLowerCase()} ${(r.last_name||'').toLowerCase()} ${(r.personal_email||'').toLowerCase()}">
-      <td><span class="token-badge">C${r.contact_id}</span></td>
+      <td><span class="cid-badge" onclick="filterByContact(${r.contact_id}, '${esc(getCompanyName(r.contact_id))}')">C${r.contact_id}</span></td>
       <td>${esc(r.first_name||'')}</td>
       <td>${esc(r.last_name||'')}</td>
       <td>${esc(r.phone||'—')}</td>
@@ -778,6 +806,14 @@ function renderPersons(rows) {
         <button class="btn btn-danger btn-sm" onclick="deleteRecord('contact_persons', ${r.id}, loadPersons)">Usuń</button>
       </div></td>
     </tr>`).join('');
+}
+
+function openPersonModal() {
+  document.getElementById('modal-person-title').textContent = 'Dodaj kontakt osobowy';
+  document.getElementById('person-edit-id').value = '';
+  ['pf-first','pf-last','pf-phone','pf-email','pf-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('pf-contact-id').value = '';
+  document.getElementById('modal-person').classList.add('open');
 }
 
 function editPerson(id) {
@@ -801,19 +837,13 @@ async function savePerson() {
   const last = document.getElementById('pf-last').value.trim();
   if (!contactId || !first || !last) { toast('Firma, imię i nazwisko są wymagane', 'error'); return; }
   const body = {
-    contact_id: parseInt(contactId),
-    first_name: first,
-    last_name: last,
+    contact_id: parseInt(contactId), first_name: first, last_name: last,
     phone: document.getElementById('pf-phone').value.trim() || null,
     personal_email: document.getElementById('pf-email').value.trim() || null,
     notes: document.getElementById('pf-notes').value.trim() || null,
   };
   try {
-    if (id) {
-      await api('PATCH', 'contact_persons', body, id);
-    } else {
-      await api('POST', 'contact_persons', body);
-    }
+    id ? await api('PATCH', 'contact_persons', body, id) : await api('POST', 'contact_persons', body);
     closeModal('person');
     toast('Zapisano', 'success');
     loadPersons();
@@ -831,26 +861,25 @@ async function deleteRecord(table, id, reload) {
 }
 
 // ── UTILS ─────────────────────────────────────────────────
+function closeModal(type) { document.getElementById('modal-' + type).classList.remove('open'); }
 function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/'/g,'&#39;');
 }
 function filterTable(tableId, q) {
-  const rows = document.querySelectorAll(`#${tableId} tbody tr`);
-  const lq = q.toLowerCase();
-  rows.forEach(r => {
-    const search = r.dataset.search || r.textContent.toLowerCase();
-    r.style.display = search.includes(lq) ? '' : 'none';
+  document.querySelectorAll(`#${tableId} tbody tr`).forEach(r => {
+    r.style.display = (r.dataset.search||r.textContent.toLowerCase()).includes(q.toLowerCase()) ? '' : 'none';
   });
 }
 function toast(msg, type='success') {
   const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.className = type;
-  el.style.display = 'block';
+  el.textContent = msg; el.className = type; el.style.display = 'block';
   setTimeout(() => el.style.display = 'none', 3000);
 }
-
-// Close modals on bg click
+function toastLong(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = 'success'; el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 7000);
+}
 document.querySelectorAll('.modal-bg').forEach(bg => {
   bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('open'); });
 });
