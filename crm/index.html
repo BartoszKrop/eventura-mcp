@@ -350,7 +350,8 @@ function showTab(name, btn) {
 
 // ── API ───────────────────────────────────────────────────
 async function api(method, table, body, id) {
-  const url = `${SUPABASE_URL}/rest/v1/${table}${id ? `?id=eq.${id}` : ''}`;
+  const pkCol = table === 'contacts' ? 'contact_id' : 'id';
+  const url = `${SUPABASE_URL}/rest/v1/${table}${id ? `?${pkCol}=eq.${id}` : ''}`;
   const headers = {
     'apikey': SUPABASE_KEY,
     'Authorization': `Bearer ${SUPABASE_KEY}`,
@@ -366,7 +367,8 @@ async function api(method, table, body, id) {
 }
 
 async function getAll(table, select = '*') {
-  const url = `${SUPABASE_URL}/rest/v1/${table}?select=${select}&order=id.asc`;
+  const orderCol = table === 'contacts' ? 'contact_id' : 'id';
+  const url = `${SUPABASE_URL}/rest/v1/${table}?select=${select}&order=${orderCol}.asc`;
   const res = await fetch(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } });
   if (!res.ok) throw new Error(await res.text());
   return res.json();
@@ -399,14 +401,14 @@ function renderContacts(rows) {
   if (!rows.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty">Brak rekordów</td></tr>'; return; }
   tbody.innerHTML = rows.map(r => `
     <tr data-search="${(r.company||'').toLowerCase()} ${(r.company_key||'').toLowerCase()} ${(r.email_domain||'').toLowerCase()}">
-      <td><span class="token-badge">C${r.id}</span></td>
+      <td><span class="token-badge">C${r.contact_id}</span></td>
       <td>${esc(r.company)}</td>
       <td style="color:var(--text-dim);font-size:0.8rem">${esc(r.company_key||'')}</td>
       <td>${esc(r.email_domain||'')}</td>
       <td>${esc(r.role_title||'')}</td>
       <td><div class="actions">
-        <button class="btn btn-secondary btn-sm" onclick="editContact(${r.id})">Edytuj</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteRecord('contacts', ${r.id}, loadContacts)">Usuń</button>
+        <button class="btn btn-secondary btn-sm" onclick="editContact(${r.contact_id})">Edytuj</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecord('contacts', ${r.contact_id}, loadContacts)">Usuń</button>
       </div></td>
     </tr>`).join('');
 }
@@ -414,7 +416,7 @@ function renderContacts(rows) {
 function populateContactSelect(rows) {
   const sel = document.getElementById('pf-contact-id');
   sel.innerHTML = '<option value="">— wybierz firmę —</option>' +
-    rows.map(r => `<option value="${r.id}">C${r.id} — ${esc(r.company)}</option>`).join('');
+    rows.map(r => `<option value="${r.contact_id}">C${r.contact_id} — ${esc(r.company)}</option>`).join('');
 }
 
 function openModal(type) {
@@ -433,10 +435,10 @@ function openModal(type) {
 function closeModal(type) { document.getElementById('modal-' + type).classList.remove('open'); }
 
 function editContact(id) {
-  const r = contactsList.find(c => c.id === id);
+  const r = contactsList.find(c => c.contact_id === id);
   if (!r) return;
   document.getElementById('modal-contact-title').textContent = 'Edytuj firmę';
-  document.getElementById('contact-edit-id').value = id;
+  document.getElementById('contact-edit-id').value = r.contact_id;
   document.getElementById('cf-company').value = r.company || '';
   document.getElementById('cf-key').value = r.company_key || '';
   document.getElementById('cf-domain').value = r.email_domain || '';
