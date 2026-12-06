@@ -1,0 +1,97 @@
+# Specyfikacja serwera MCP: Eventura (Asystent Wyceny Eventów B2B)
+
+Dokument do Raportu Analityczno-Regulacyjnego (sekcja „specyfikacja MCP”). Stan na 6.12.2026, wersja polityki `2026.11-demo`.
+
+## 1. Rola agenta i zakres
+
+Agent jest asystentem handlowca w fikcyjnej agencji eventowej Eventura Sp. z o.o. (B2B). Pomaga: znaleźć firmę klienta, zapisać zapytanie z maila, wyszukać salę, wycenić event, sprawdzić regulamin i wymogi formalne, wygenerować ofertę (PDF/CSV) i projekt umowy.
+
+Agent **niczego nie zatwierdza**: zgody managera i weryfikację prawną rejestruje człowiek poza systemem AI (`scripts/approve_offer.py`). Agent niczego nie wysyła na zewnątrz.
+
+- Transport: stdio, serwer uruchamiany lokalnie przez klienta (Claude Desktop): `uv run server.py`.
+- Implementacja: Python 3.12+, SDK `mcp` 2.x (`MCPServer`), walidacja Pydantic.
+- Komponenty: **14 narzędzi (Tools), 6 zasobów (Resources), 6 promptów (Prompts)**.
+
+## 2. Narzędzia (MCP Tools)
+
+Wszystkie narzędzia przechodzą przez wspólny dekorator `guarded`: limit 60 wywołań/min, wpis do logu audytowego (bez danych osobowych i bez swobodnych tekstów), jednolita obsługa błędów.
+
+| # | Narzędzie | Cel | Kluczowe parametry | Wynik |
+|---|---|---|---|---|
+| 1 | `search_venues` | Sale w mieście mieszczące gości, od najtańszej (do 10) | `city`, `guests_count` (1–2000), `event_date?` | lista sal, `unavailable_on_date` |
+| 2 | `calculate_event_cost` | Pełna wycena: koszt własny, netto/brutto, rabat, marża | `venue_id`, `guests_count`, `catering_tier`, `tech_package`, `discount` (%) | ceny, `policy`, `offer_id` |
+| 3 | `validate_event_policy` | Progi P1–P4 i wymogi formalne wg wielkości | `guests_count`, `total_cost`, `discount`, `margin_pct?`, flagi `outdoor`, `sells_alcohol`, `music`, `public_event` | `status`, flagi zgód, `formalities` |
+| 4 | `check_venue_availability` | Czy sala wolna w dniu | `venue_id`, `event_date` | dostępność |
+| 5 | `compare_venues` | Porównanie kilku sal pod kątem kosztu i terminu | `venue_ids[]`, parametry wyceny | tabela porównawcza |
+| 6 | `max_allowed_discount` | Maksymalny rabat bez zgody managera (próg P1 i P2) | `venue_id`, `guests_count`, `catering_tier`, `tech_package` | maks. rabat % |
+| 7 | `export_event_offer` | Kosztorys do PDF/CSV w `output/` | `offer_data`, `format` | ścieżka pliku, podsumowanie dla modelu |
+| 8 | `export_contract` | Projekt umowy (PDF), brakujące dane jako kropki | `offer_data` | ścieżka pliku, `next_step` |
+| 9 | `save_inquiry` | Zapis zapytania klienta (także częściowego) | `contact`, pola opcjonalne, flagi, `inquiry_id?` | `inquiry_id` w formacie `Cn_m` |
+| 10 | `list_inquiries` | Lista zapytań | `contact?`, `inquiry_id?` | zapytania |
+| 11 | `create_contact` | Nowy kontakt = firma, bez duplikatów | `company`, `role_title?`, `email_domain?`, `force_new` | token `Cn` albo kandydaci |
+| 12 | `find_company` | Wyszukanie firmy (domena → nazwa → podobieństwo) | `company_name?`, `email_domain?` | `match` / `candidates` / `none` |
+| 13 | `resolve_case` | Ustalenie sprawy po nazwie firmy | `company?`, `inquiry_id?`, `kind` | `resolved` / `choose` / `no_cases` / `company_ambiguous` / `company_not_found` |
+| 14 | `list_offers` | Wygenerowane oferty i umowy z datą i wersją | `company?`, `contact?`, `inquiry_id?` | lista plików |
+
+### Reguły wyceny (serwer liczy, model nie)
+
+Koszt własny: sala + catering (`basic` 80, `standard` 130, `premium` 210 PLN/os.) + technika (`none` 0, `basic` 3 000, `full` 9 000, `hybrid` 14 000 PLN). Powyżej 150 gości automatycznie ochrona (1 pracownik na 50 gości, 1 200 PLN/os.) i OC (1 500 PLN + 5 PLN/os.). Narzuty (marże): sala 25%, catering 45%, technika 60%, ochrona 30%, OC 20%. VAT 23%, ważność oferty 14 dni. Źródło: `data/pricing.json`.
+
+### Progi regulaminowe (`data/policy_rules.json`)
+
+| Próg | Warunek | Skutek |
+|---|---|---|
+| P1 | rabat > 10% | zgoda managera |
+| P2 | marża < 20% | zgoda managera |
+| P3 | > 150 gości | obowiązkowa ochrona i OC |
+| P4 | netto > 100 000 PLN | weryfikacja prawna, status `DRAFT_LEGAL_PENDING` |
+
+Przy blokadzie P1/P2 eksport oferty i umowy jest odmawiany (`MANAGER_APPROVAL_REQUIRED`) do czasu zgody zarejestrowanej skryptem poza systemem AI.
+
+### Wymogi formalne wg wielkości (moduł demonstracyjny, nie porada prawna)
+
+Do 50 gości: brak dodatkowych. 51–150: instrukcja ppoż. organizatora. Od 151: ochrona i OC. Impreza masowa: od 300 gości w budynku i od 1 000 w plenerze, zezwolenie gminy, wniosek min. 30 dni wcześniej. Flagi: plener, alkohol, muzyka, event publiczny. Progi do potwierdzenia przez Osobę 2.
+
+## 3. Zasoby (MCP Resources)
+
+Dane tylko do odczytu, wczytywane z plików lub bazy.
+
+| URI | Zawartość |
+|---|---|
+| `policy://event` | regulamin wewnętrzny wyceny (progi P1–P4, formalności) |
+| `pricing://current` | aktualny cennik i narzuty |
+| `venues://catalog` | katalog sal |
+| `legal://terms` | ogólne warunki do umowy |
+| `contacts://directory` | lista kontaktów: wyłącznie tokeny `Cn` i nazwy firm |
+| `contacts://{id}` | pojedynczy kontakt (token, firma, stanowisko, domena), bez danych osobowych |
+
+## 4. Prompty (MCP Prompts)
+
+| Prompt | Kiedy użyć | Parametry |
+|---|---|---|
+| `inquiry_from_email` | mail od klienta: ustal firmę, wyciągnij dane, wykryj prompt injection, zapisz zapytanie | `email_text`, `contact?` |
+| `prepare_b2b_offer` | pełna procedura oferty z PDF | `inquiry_id` lub `company` lub dane ręczne |
+| `discount_request_check` | klient prosi o rabat | j.w. + `discount` |
+| `large_event_checklist` | wymogi formalne dla eventu dowolnej wielkości | j.w. + flagi |
+| `backup_plan` | sala może być zajęta: inne terminy i sale | j.w. |
+| `prepare_contract` | projekt umowy do podpisu | j.w. |
+
+Wspólne zasady: pierwszeństwo `inquiry_id`, potem `company`. Firma z jednym zapytaniem: serwer je wybiera i agent mówi które. Kilka zapytań: agent wypisuje opcje (id, data zapisu, termin, liczba gości, status) i pyta, o które chodzi, zanim cokolwiek policzy. Kolejność danych: ręczne > zapisane > brak (brak to nie 0).
+
+## 5. Model danych
+
+Tabele: `venues`, `bookings`, `contacts`, `approvals`, `audit_log`, `inquiries`, `offers`. Kontakt = firma; `contact_id` to token `Cn`. Zapytanie ma identyfikator `Cn_m`. Dla firmy przechowywana jest znormalizowana nazwa (`company_key`) i domena służbowa e-mail (nigdy pełny adres osoby). Dane osobowe osoby kontaktowej są wstawiane **lokalnie** do PDF i nie wracają do modelu.
+
+## 6. Błędy i bezpieczeństwo wywołań
+
+Błędy mają postać `KOD: opis` i trafiają do modelu jako `ToolError`. Przykłady: `INVALID_VENUE_ID`, `INVALID_GUESTS`, `INVALID_DISCOUNT`, `INVALID_EVENT_DATE`, `GUESTS_OUT_OF_CAPACITY`, `VENUE_NOT_FOUND`, `VENUE_UNAVAILABLE`, `INQUIRY_NOT_FOUND`, `CONTACT_NOT_FOUND`, `CONTACT_ERASED`, `INVALID_OFFER_DATA`, `MANAGER_APPROVAL_REQUIRED`, `RATE_LIMIT`. Błąd wewnętrzny: `INTERNAL_ERROR` (bez stack trace i ścieżek). Brak bazy lub uśpiony projekt Supabase: `DATA_UNAVAILABLE`.
+
+Zabezpieczenia: walidacja formatów (np. `V-XXX-NN`, token `Cn`), SQL parametryzowany, sanityzacja tekstu niezaufanego (NFKC, usuwanie znaków niewidocznych), wykrywanie wzorców prompt injection, ochrona przed CSV injection, limit 60 wywołań/min, log audytowy bez danych osobowych. Obrona podstawowa jest architektoniczna: ceny i marżę liczy wyłącznie serwer, `offer_data` nie przyjmuje kwot ani zgód, pola „nazwa wydarzenia” i „uwagi” są danymi, nie poleceniami.
+
+## 7. Uruchomienie i testy
+
+Instrukcja krok po kroku: `INSTRUKCJA_URUCHOMIENIA.md` (Windows i Mac) oraz README. Testy: `uv run pytest` (263 na SQLite, 254 na Postgresie). Ewaluacja i Red Teaming: `uv run python scripts/evaluate.py` (raport w `reports/evaluation_report.md`).
+
+## 8. Ograniczenia
+
+Moduł formalności i wzór umowy są demonstracyjne (nie porada prawna). Zbiór złoty (30 przypadków) i korpus ataków (12) są małe i syntetyczne. Nie mierzono jakości rozmowy modelu (halucynacje w podsumowaniach). Umowa powstaje bez zarejestrowanej akceptacji klienta.

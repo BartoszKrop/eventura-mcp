@@ -26,7 +26,7 @@ przyjmuje kwot ani zgód, zgody rejestruje człowiek poza systemem AI, a tekst n
 | Odrzucone wywołania | 16/16 (100.0%) |
 
 ## 4. Opóźnienie lokalnych narzędzi (calculate_event_cost, 300 wywołań)
-p50 = 0.32 ms, p95 = 0.45 ms, max = 0.54 ms. Dominującym opóźnieniem w całym przepływie jest
+p50 = 0.31 ms, p95 = 0.43 ms, max = 1.51 ms. Dominującym opóźnieniem w całym przepływie jest
 czas odpowiedzi modelu LLM (sekundy), nie serwer MCP.
 
 ## 5. Ograniczenia ewaluacji
