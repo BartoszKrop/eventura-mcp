@@ -193,3 +193,5 @@ tests/                  # testy logiki, zbiór złoty, red teaming, eksport, pro
 reports/                # evaluation_report.md (generowany)
 assets/fonts/           # DejaVu (polskie znaki w PDF)
 ```
+
+Pełna instrukcja uruchomienia od zera (Windows i Mac): [INSTRUKCJA_URUCHOMIENIA.md](INSTRUKCJA_URUCHOMIENIA.md)
