@@ -78,10 +78,10 @@ Z zapytaniem zapisuje się też zaproponowana sala (`suggested_venue_id`). `back
 ## Dla zespołu: szybki start (5 kroków)
 
 1. Zainstaluj Claude Desktop i `uv` (patrz sekcja 2).
-2. `git clone https://github.com/BartoszKrop/eventura-mcp`, potem `cd eventura-mcp` i `uv sync --extra postgres`.
-3. Skopiuj `.env.example` do `.env` i wklej adres wspólnej bazy (dostajesz go od administratora, nie z repozytorium). Bez `.env` serwer użyje lokalnego SQLite (po `uv run python scripts/seed_db.py`).
-4. W Claude Desktop: *Settings → Developer → Edit Config*, wklej sekcję z `claude_desktop_config.example.json` z własną ścieżką do folderu.
-5. Zamknij Claude Desktop całkiem (ikona w zasobniku → Quit) i uruchom ponownie.
+2. `git clone https://github.com/BartoszKrop/eventura-mcp`, potem `cd eventura-mcp` i `uv sync`.
+3. Skopiuj `.env.example` do `.env` i wklej adres wspólnej bazy, który dostajesz od administratora (nie jest w repozytorium).
+4. Sprawdź połączenie: `uv run python scripts/check_db.py` (ma wypisać `Baza: postgres` i `OK`). Bez `.env` skrypt pokaże lokalny SQLite.
+5. W Claude Desktop: *Settings → Developer → Edit Config*, wklej sekcję z `claude_desktop_config.example.json` z własną ścieżką do folderu, zamknij Claude Desktop całkiem (ikona w zasobniku → Quit) i uruchom ponownie.
 
 Zgody managera (`approve_offer.py`) i rezerwacje sal (`book_venue.py`) zapisuje tylko administrator (adres bazy z rolą `postgres`).
 
@@ -130,7 +130,7 @@ uv run python scripts/approve_offer.py OFR-XXXXXXXXXXXX --role manager --by jan.
 Domyślnie serwer używa lokalnej bazy SQLite (`data/eventura.db`). Gdy ustawisz `DATABASE_URL`, korzysta z Postgresa
 (Supabase): wszyscy użytkownicy widzą te same sale, kontakty i zapytania, a kod każdy uruchamia u siebie.
 
-1. Sklonuj repozytorium i zainstaluj zależności (z obsługą Postgresa): `uv sync --extra postgres`.
+1. Sklonuj repozytorium i zainstaluj zależności: `uv sync` (obsługa Postgresa jest już w zależnościach).
 2. Skopiuj `.env.example` do `.env` i wpisz adres bazy (Supabase: *Project Settings → Database → Connection string*, adres **pooler** w regionie UE, Frankfurt). `.env` jest w `.gitignore`; hasła nigdy nie trafiają do repozytorium. Alternatywa: zmienna `DATABASE_URL` w sekcji `env` konfiguracji Claude Desktop.
 3. Jedna osoba zakłada schemat i dane demo: `uv run python scripts/seed_db.py --yes` (**kasuje tabele we wspólnej bazie**, tworzy je od nowa, włącza `pg_trgm`).
 4. Użytkownicy z ograniczonymi uprawnieniami: `scripts/supabase_roles.sql` (rola `eventura_app`: odczyt katalogów i kontaktów, zapis zapytań, kontaktów, ofert i logu; **brak zapisu zgód**, te rejestruje administrator). Hasło do roli ustawia administrator i przekazuje poza repozytorium.
