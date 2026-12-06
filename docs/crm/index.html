@@ -499,6 +499,14 @@ async function getAll(table, extraParams = '') {
 let contactsList = [], inquiriesList = [], venuesList = [], bookingsMap = {}, personsList = [];
 function loadAll() { loadContacts(); loadInquiries(); loadVenues(); loadPersons(); }
 
+// Widoki zależą od siebie (liczniki w Firmy, nazwa firmy w Zapytania/Osoby).
+// Dane ładują się równolegle, więc po każdym wczytaniu przerysowujemy resztę.
+function refreshLinked() {
+  if (contactsList.length) renderContacts(contactsList);
+  if (inquiriesList.length) renderInquiries(inquiriesList);
+  if (personsList.length) renderPersons(personsList);
+}
+
 // ── CONTACTS ──────────────────────────────────────────────
 async function loadContacts() {
   const tbody = document.getElementById('contacts-body');
@@ -506,8 +514,8 @@ async function loadContacts() {
   try {
     const rows = await getAll('contacts');
     contactsList = rows;
-    renderContacts(rows);
     populateContactSelect(rows);
+    refreshLinked();
   } catch(e) {
     tbody.innerHTML = `<tr><td colspan="5" class="empty">Błąd: ${e.message}</td></tr>`;
   }
@@ -643,6 +651,7 @@ async function loadInquiries() {
     const rows = await getAll('inquiries');
     inquiriesList = rows;
     renderInquiries(rows);
+    refreshLinked();
   } catch(e) {
     tbody.innerHTML = `<tr><td colspan="12" class="empty">Błąd: ${e.message}</td></tr>`;
   }
@@ -851,6 +860,7 @@ async function loadPersons() {
     const rows = await getAll('contact_persons');
     personsList = rows;
     renderPersons(rows);
+    refreshLinked();
   } catch(e) {
     if (e.message.includes('does not exist') || e.message.includes('relation')) {
       tbody.innerHTML = '<tr><td colspan="7" class="empty">Tabela <code>contact_persons</code> nie istnieje — uruchom skrypt SQL aby ją utworzyć.</td></tr>';
