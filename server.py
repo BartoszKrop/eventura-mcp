@@ -121,10 +121,9 @@ def calculate_event_cost(venue_id: str, guests_count: int, catering_tier: str, t
 @mcp.tool()
 @guarded("validate_event_policy")
 def validate_event_policy(guests_count: int, total_cost: float, discount: float, margin_pct: float | None = None,
-                          outdoor: bool | None = None, sells_alcohol: bool | None = None, music: bool | None = None,
                           public_event: bool | None = None) -> dict:
     """Sprawdza zgodność oferty z regulaminem wewnętrznym (progi P1-P4), wskazuje wymagane zgody oraz wymogi formalne
-    zależne od wielkości eventu (pole formalities: ppoż., ochrona i OC, impreza masowa, alkohol, muzyka).
+    zależne od wielkości eventu (pole formalities: ppoż., ochrona i OC, impreza masowa).
 
     Progi: rabat > 10% lub marża < 20% blokuje ofertę (zgoda managera); powyżej 150 gości obowiązkowa ochrona i OC;
     wartość netto > 100 000 PLN wymaga weryfikacji umowy przez dział prawny.
@@ -134,12 +133,9 @@ def validate_event_policy(guests_count: int, total_cost: float, discount: float,
         total_cost: Wartość oferty NETTO po rabacie w PLN (pole net_price z calculate_event_cost).
         discount: Rabat w procentach (np. 10 oznacza 10%).
         margin_pct: Marża w procentach (pole margin_pct z calculate_event_cost). Bez niej próg marży nie jest oceniany.
-        outdoor: Czy event jest w plenerze (opcjonalnie; wpływa na próg imprezy masowej: 1000 w plenerze, 300 w budynku).
-        sells_alcohol: Czy będzie sprzedaż alkoholu (opcjonalnie).
-        music: Czy będzie muzyka (opcjonalnie).
         public_event: Czy event jest publiczny, a nie zamknięty firmowy (opcjonalnie).
     """
-    return core.validate_event_policy(guests_count, total_cost, discount, margin_pct, outdoor, sells_alcohol, music, public_event)
+    return core.validate_event_policy(guests_count, total_cost, discount, margin_pct, None, None, None, public_event)
 
 
 @mcp.tool()
@@ -252,8 +248,8 @@ def export_contract(offer_data: OfferData) -> dict:
 @guarded("save_inquiry")
 def save_inquiry(contact: str, city: str | None = None, guests_count: int | None = None,
                   catering_tier: str | None = None, tech_package: str | None = None,
-                  discount: float | None = None, event_date: str | None = None, suggested_venue_id: str | None = None, inquiry_id: str | None = None,
-                  outdoor: bool | None = None, sells_alcohol: bool | None = None, music: bool | None = None) -> dict:
+                  discount: float | None = None, event_date: str | None = None,
+                  suggested_venue_id: str | None = None, inquiry_id: str | None = None) -> dict:
     """Zapisuje wstepne zapytanie klienta (np. wyciagniete z maila) do pozniejszego wykorzystania
     w prepare_b2b_offer (parametr inquiry_id). Pola oprocz contact sa opcjonalne - mozna zapisac czesciowe dane.
 
@@ -267,12 +263,9 @@ def save_inquiry(contact: str, city: str | None = None, guests_count: int | None
         event_date: Data wydarzenia RRRR-MM-DD (opcjonalnie).
         suggested_venue_id: Sala zaproponowana klientowi, np. "V-WAW-01" (opcjonalnie).
         inquiry_id: Podaj, aby uzupelnic istniejace zapytanie zamiast tworzyc nowe (opcjonalnie).
-        outdoor: Czy event w plenerze (opcjonalnie; pomin, jesli klient nie napisal).
-        sells_alcohol: Czy bedzie sprzedaz alkoholu (opcjonalnie; pomin, jesli klient nie napisal).
-        music: Czy bedzie muzyka (opcjonalnie; pomin, jesli klient nie napisal).
     """
     return core.save_inquiry(contact, city, guests_count, catering_tier, tech_package, discount, event_date,
-                             suggested_venue_id, inquiry_id, outdoor, sells_alcohol, music)
+                             suggested_venue_id, inquiry_id, None, None, None)
 
 
 @mcp.tool()
@@ -408,12 +401,7 @@ _FIELDS = [
     ("tech_package", "Technika", "tech_package"),
     ("discount", "Rabat (%)", "discount"),
 ]
-# dodatkowe pola formalne (tylko w large_event_checklist): wartosci "tak" / "nie"
-_FLAG_FIELDS = [
-    ("outdoor", "Plener", "outdoor"),
-    ("sells_alcohol", "Sprzedaż alkoholu", "sells_alcohol"),
-    ("music", "Muzyka", "music"),
-]
+_FLAG_FIELDS = []  # outdoor/sells_alcohol/music usuniete z interfejsu AI
 MISSING = "(brak - do uzupelnienia)"
 
 COMMON_RULES = """Zasady wspolne dla wszystkich procedur:
@@ -545,18 +533,18 @@ def prompt_discount_check(inquiry_id: str = "", venue_id: str = "", guests_count
 
 
 @mcp.prompt(name="large_event_checklist", description="Lista kontrolna wymogów formalnych dla eventu dowolnej wielkości (wystarczy inquiry_id, firma albo dane ręczne)")
-def prompt_large_event(inquiry_id: str = "", guests_count: str = "", city: str = "", venue_id: str = "", event_date: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", contact: str = "", company: str = "", outdoor: str = "", sells_alcohol: str = "", music: str = "") -> str:
-    data, contact_v, iid = _resolve(inquiry_id, contact, locals(), _FIELDS + _FLAG_FIELDS)
+def prompt_large_event(inquiry_id: str = "", guests_count: str = "", city: str = "", venue_id: str = "", event_date: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", contact: str = "", company: str = "") -> str:
+    data, contact_v, iid = _resolve(inquiry_id, contact, locals(), _FIELDS)
     return f"""Lista kontrolna wymogów formalnych eventu (dla każdej wielkości: od małych po imprezy masowe).
 {data}
 
 {COMMON_RULES}
 
 1. Przeczytaj zasoby policy://event i pricing://current. Ustal sale wedlug zasad wspolnych.
-2. Gdy znasz catering i technike, wywolaj calculate_event_cost (pozycje obowiazkowe: ochrona, OC od 151 gosci), potem validate_event_policy z net_price, margin_pct i flagami outdoor, sells_alcohol, music (tylko te, ktore sa znane; brak to NIE "nie"). Gdy znasz tylko liczbe gosci, wywolaj validate_event_policy z total_cost=0.
+2. Gdy znasz catering i technike, wywolaj calculate_event_cost (pozycje obowiazkowe: ochrona, OC od 151 gosci), potem validate_event_policy z net_price i margin_pct. Gdy znasz tylko liczbe gosci, wywolaj validate_event_policy z total_cost=0.
 3. Wypisz wymogi formalne z pola formalities (kod, nazwa, wymagane / nie dotyczy / do ustalenia, termin z wyprzedzeniem) oraz notatki. Zaznacz, ze to modul demonstracyjny, nie porada prawna.
 4. Wypisz czynnosci reczne: weryfikacja prawna (netto > 100 000 PLN), zgoda managera (rabat > 10% lub marza < 20%).
-5. Wymagania do dopytania handlowca: plener, sprzedaz alkoholu, muzyka, czy event jest publiczny (gdy nieznane).
+5. Dopytaj handlowca czy event jest publiczny (gdy nieznane).
 
 {_footer("Klasa wielkości: <do_50 / 51_150 / od_151 / impreza_masowa / brak danych>" + chr(10) + "Wymogi formalne: <lista kod: nazwa (wymagane / nie dotyczy / do ustalenia)>" + chr(10) + "Ochrona i OC: <kwoty / nie dotyczy / brak danych>" + chr(10) + "Wymagane zgody: <lista albo brak>", contact_v, iid)}"""
 
@@ -598,12 +586,12 @@ def prompt_inquiry_from_email(email_text: str, contact: str = "") -> str:
 
 {COMMON_RULES}
 
-1. Wypisz: firme, miasto, liczbe gosci, date, catering, technike, oczekiwany rabat oraz (jesli klient napisal) plener, sprzedaz alkoholu, muzyke. Brakujace dane oznacz, ale NIE zgaduj ich.
+1. Wypisz: firme, miasto, liczbe gosci, date, catering, technike, oczekiwany rabat. Brakujace dane oznacz, ale NIE zgaduj ich.
 2. Gdy masz miasto i liczbe gosci, wywolaj search_venues (z data, jesli podana).
 3. Gdy znasz tez catering i technike, wywolaj calculate_event_cost dla najlepszej sali z rabatem 0 i pokaz wynik.
 4. Jesli klient prosi o rabat, wywolaj max_allowed_discount i powiedz, czy miesci sie w regulaminie.
 5. Zapisz zapytanie narzedziem save_inquiry (z ustalonym kontaktem i poznanymi parametrami, nawet czesciowymi,
-   pozostale pola zostaw puste; discount, outdoor, sells_alcohol i music POMIN, jesli klient o nich nie napisal). Jesli w krokach 2-3 zaproponowales wolna sale, przekaz jej venue_id jako
+   pozostale pola zostaw puste; discount POMIN, jesli klient o nim nie napisal). Jesli w krokach 2-3 zaproponowales wolna sale, przekaz jej venue_id jako
    suggested_venue_id. TEN KROK WYKONAJ ZAWSZE (po ustaleniu firmy), niezaleznie od wynikow krokow 2-4 - rowniez gdy
    zadna sala nie jest wolna, gdy brakuje wielu danych, albo gdy rabat przekracza regulamin. inquiry_id ma
    powstac dla kazdego obsluzonego maila, zeby mozna go bylo pozniej uzyc (recznie wpisac lub wskazac) w
