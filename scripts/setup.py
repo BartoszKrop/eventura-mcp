@@ -20,14 +20,17 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def config_candidates() -> list[Path]:
+    """Wszystkie znane miejsca pliku konfiguracji (rozne wersje Claude Desktop trzymaja go w roznych folderach)."""
     if sys.platform == "win32":
         out = []
         appdata = os.environ.get("APPDATA")
         if appdata:
             out.append(Path(appdata) / "Claude" / "claude_desktop_config.json")
         local = os.environ.get("LOCALAPPDATA")
-        if local:  # instalacja ze sklepu Microsoft
+        if local:
+            # instalacja ze sklepu Microsoft i nowsze instalatory (Claude-Data)
             out.extend(Path(local).glob("Packages/Claude_*/LocalCache/Roaming/Claude/claude_desktop_config.json"))
+            out.extend(Path(local).glob("Claude-Data/**/claude_desktop_config.json"))
         return out
     if sys.platform == "darwin":
         return [Path.home() / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json"]
@@ -70,25 +73,25 @@ def main() -> int:
         return 1
 
     cands = config_candidates()
-    cfg_path = next((p for p in cands if p.exists()), cands[0] if cands else None)
-    if cfg_path is None:
+    existing = [c for c in cands if c.exists()]
+    targets = existing or cands[:1]
+    if not targets:
         print("BLAD: nieznany system; dopisz serwer recznie wg INSTRUKCJA_URUCHOMIENIA.md")
         return 1
-    cfg_path.parent.mkdir(parents=True, exist_ok=True)
-    cfg: dict = {}
-    if cfg_path.exists() and cfg_path.read_text(encoding="utf-8").strip():
-        try:
-            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            print(f"BLAD: {cfg_path} nie jest poprawnym JSON. Napraw lub usun plik i uruchom skrypt ponownie.")
-            return 1
-        shutil.copy2(cfg_path, cfg_path.with_name(cfg_path.name + ".bak"))
-    cfg.setdefault("mcpServers", {})["eventura"] = {
-        "command": uv,
-        "args": ["--directory", str(ROOT), "run", "server.py"],
-    }
-    cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"OK: dodano serwer eventura do {cfg_path}")
+    entry = {"command": uv, "args": ["--directory", str(ROOT), "run", "server.py"]}
+    for cfg_path in targets:
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg: dict = {}
+        if cfg_path.exists() and cfg_path.read_text(encoding="utf-8-sig").strip():
+            try:
+                cfg = json.loads(cfg_path.read_text(encoding="utf-8-sig"))
+            except json.JSONDecodeError:
+                print(f"BLAD: {cfg_path} nie jest poprawnym JSON. Napraw lub usun plik i uruchom skrypt ponownie.")
+                return 1
+            shutil.copy2(cfg_path, cfg_path.with_name(cfg_path.name + ".bak"))
+        cfg.setdefault("mcpServers", {})["eventura"] = entry
+        cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"OK: dodano serwer eventura do {cfg_path}")
 
     print("Sprawdzam polaczenie z baza...")
     r = subprocess.run([uv, "run", "python", str(ROOT / "scripts" / "check_db.py")], cwd=ROOT)
