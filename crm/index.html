@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eventura CRM</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3347;
+    --accent: #3ecf8e;
+    --accent-dim: #1a6b46;
+    --text: #e8eaf0;
+    --text-dim: #8891aa;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; min-height: 100vh; }
+
+  /* LOGIN */
+  #login-screen {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh;
+  }
+  .login-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 40px; width: 340px; text-align: center;
+  }
+  .login-box .logo { font-size: 1.6rem; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+  .login-box .subtitle { color: var(--text-dim); font-size: 0.85rem; margin-bottom: 28px; }
+  .login-box input {
+    width: 100%; padding: 10px 14px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text); font-size: 1rem; margin-bottom: 12px;
+  }
+  .login-box input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .login-error { color: var(--danger); font-size: 0.82rem; margin-bottom: 10px; min-height: 18px; }
+
+  /* MAIN APP */
+  #app { display: none; }
+  header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 0 24px; display: flex; align-items: center; gap: 24px; height: 56px;
+  }
+  header .brand { font-weight: 700; color: var(--accent); font-size: 1.1rem; letter-spacing: 0.5px; }
+  nav { display: flex; gap: 4px; flex: 1; }
+  nav button {
+    background: none; border: none; color: var(--text-dim); padding: 8px 14px;
+    border-radius: var(--radius); cursor: pointer; font-size: 0.9rem; transition: all 0.15s;
+  }
+  nav button:hover { background: var(--surface2); color: var(--text); }
+  nav button.active { background: var(--surface2); color: var(--accent); font-weight: 600; }
+  .logout-btn {
+    background: none; border: 1px solid var(--border); color: var(--text-dim);
+    padding: 6px 12px; border-radius: var(--radius); cursor: pointer; font-size: 0.82rem;
+  }
+  .logout-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+  main { padding: 28px 24px; max-width: 1100px; margin: 0 auto; }
+
+  /* TABS */
+  .tab { display: none; }
+  .tab.active { display: block; }
+
+  /* TOOLBAR */
+  .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .toolbar h2 { font-size: 1.2rem; font-weight: 600; flex: 1; }
+  .search-input {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 12px; border-radius: var(--radius);
+    font-size: 0.88rem; width: 220px;
+  }
+  .search-input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+
+  /* BTN */
+  .btn {
+    padding: 8px 16px; border-radius: var(--radius); border: none;
+    cursor: pointer; font-size: 0.88rem; font-weight: 500; transition: opacity 0.15s;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn-primary { background: var(--accent); color: #0a1a12; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  thead { background: var(--surface2); }
+  th { padding: 10px 14px; text-align: left; color: var(--text-dim); font-weight: 500; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .token-badge {
+    background: var(--accent-dim); color: var(--accent);
+    padding: 2px 8px; border-radius: 4px; font-size: 0.78rem; font-weight: 600; font-family: monospace;
+  }
+  .status-badge {
+    padding: 2px 8px; border-radius: 4px; font-size: 0.78rem; font-weight: 600;
+  }
+  .status-new { background: #1a3a6b; color: #60a5fa; }
+  .status-offer { background: #1a3a1a; color: var(--accent); }
+  .status-contract { background: #2a1a3a; color: #a78bfa; }
+  .status-won { background: var(--accent-dim); color: var(--accent); }
+  .status-lost { background: #3a1a1a; color: var(--danger); }
+
+  .actions { display: flex; gap: 6px; }
+  .loading { color: var(--text-dim); padding: 32px; text-align: center; font-size: 0.9rem; }
+  .empty { color: var(--text-dim); padding: 32px; text-align: center; font-size: 0.9rem; }
+
+  /* MODAL */
+  .modal-bg {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.65); z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 28px; width: 480px; max-width: 95vw;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { font-size: 1.1rem; margin-bottom: 20px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 0.82rem; color: var(--text-dim); margin-bottom: 5px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 9px 12px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text); font-size: 0.9rem;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: 2px solid var(--accent); border-color: transparent;
+  }
+  .field textarea { resize: vertical; min-height: 80px; font-family: inherit; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* RODO NOTICE */
+  .rodo-notice {
+    background: #1a1a2e; border: 1px solid #3a1a6b; border-radius: var(--radius);
+    padding: 12px 16px; margin-bottom: 20px; font-size: 0.82rem; color: #c4b5fd;
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .rodo-notice .icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+
+  /* TOAST */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 20px;
+    font-size: 0.88rem; z-index: 200; display: none;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+  #toast.success { border-color: var(--accent); color: var(--accent); }
+  #toast.error { border-color: var(--danger); color: var(--danger); }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="logo">Eventura</div>
+    <div class="subtitle">Panel CRM — tylko do użytku wewnętrznego</div>
+    <input type="password" id="pin-input" placeholder="Hasło dostępu" autocomplete="off">
+    <div class="login-error" id="login-error"></div>
+    <button class="btn btn-primary" style="width:100%" onclick="tryLogin()">Zaloguj się</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header>
+    <div class="brand">Eventura CRM</div>
+    <nav>
+      <button class="active" onclick="showTab('contacts', this)">Firmy</button>
+      <button onclick="showTab('inquiries', this)">Zapytania</button>
+      <button onclick="showTab('persons', this)">🔒 Kontakty osobowe</button>
+    </nav>
+    <button class="logout-btn" onclick="logout()">Wyloguj</button>
+  </header>
+
+  <main>
+    <!-- FIRMY -->
+    <div class="tab active" id="tab-contacts">
+      <div class="toolbar">
+        <h2>Firmy (Contacts)</h2>
+        <input class="search-input" placeholder="Szukaj..." oninput="filterTable('contacts-table', this.value)">
+        <button class="btn btn-primary" onclick="openModal('contact')">+ Dodaj firmę</button>
+      </div>
+      <div class="table-wrap">
+        <table id="contacts-table">
+          <thead><tr>
+            <th>Token</th><th>Nazwa firmy</th><th>Klucz</th><th>Domena e-mail</th><th>Stanowisko</th><th>Akcje</th>
+          </tr></thead>
+          <tbody id="contacts-body"><tr><td colspan="6" class="loading">Ładowanie...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ZAPYTANIA -->
+    <div class="tab" id="tab-inquiries">
+      <div class="toolbar">
+        <h2>Zapytania (Inquiries)</h2>
+        <input class="search-input" placeholder="Szukaj..." oninput="filterTable('inquiries-table', this.value)">
+      </div>
+      <div class="table-wrap">
+        <table id="inquiries-table">
+          <thead><tr>
+            <th>ID</th><th>Firma (Cn)</th><th>Sala</th><th>Goście</th><th>Data eventu</th><th>Status</th><th>Akcje</th>
+          </tr></thead>
+          <tbody id="inquiries-body"><tr><td colspan="7" class="loading">Ładowanie...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- KONTAKTY OSOBOWE -->
+    <div class="tab" id="tab-persons">
+      <div class="rodo-notice">
+        <span class="icon">🛡️</span>
+        <span><strong>Dane osobowe — tylko ten interfejs.</strong> Imiona, nazwiska i dane kontaktowe przechowywane są wyłącznie tutaj. Czat AI oraz serwer MCP nie mają do nich dostępu. Tabela <code>contact_persons</code> jest niedostępna dla żadnego narzędzia AI.</span>
+      </div>
+      <div class="toolbar">
+        <h2>Kontakty osobowe</h2>
+        <input class="search-input" placeholder="Szukaj..." oninput="filterTable('persons-table', this.value)">
+        <button class="btn btn-primary" onclick="openModal('person')">+ Dodaj osobę</button>
+      </div>
+      <div class="table-wrap">
+        <table id="persons-table">
+          <thead><tr>
+            <th>Firma (Cn)</th><th>Imię</th><th>Nazwisko</th><th>Telefon</th><th>E-mail osobisty</th><th>Uwagi</th><th>Akcje</th>
+          </tr></thead>
+          <tbody id="persons-body"><tr><td colspan="7" class="loading">Ładowanie...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL: Firma -->
+<div class="modal-bg" id="modal-contact">
+  <div class="modal">
+    <h3 id="modal-contact-title">Dodaj firmę</h3>
+    <input type="hidden" id="contact-edit-id">
+    <div class="field"><label>Nazwa firmy *</label><input id="cf-company" placeholder="np. Acme Sp. z o.o."></div>
+    <div class="field-row">
+      <div class="field"><label>Klucz (company_key)</label><input id="cf-key" placeholder="generowany automatycznie"></div>
+      <div class="field"><label>Domena e-mail</label><input id="cf-domain" placeholder="np. acme.pl"></div>
+    </div>
+    <div class="field"><label>Stanowisko kontaktu</label><input id="cf-role" placeholder="np. Dyrektor HR"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('contact')">Anuluj</button>
+      <button class="btn btn-primary" onclick="saveContact()">Zapisz</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Zapytanie -->
+<div class="modal-bg" id="modal-inquiry">
+  <div class="modal">
+    <h3 id="modal-inquiry-title">Edytuj zapytanie</h3>
+    <input type="hidden" id="inquiry-edit-id">
+    <div class="field-row">
+      <div class="field"><label>ID zapytania</label><input id="iq-id" disabled></div>
+      <div class="field"><label>Status</label>
+        <select id="iq-status">
+          <option value="new">Nowe</option>
+          <option value="offer_sent">Oferta wysłana</option>
+          <option value="contract">Umowa</option>
+          <option value="won">Wygrany</option>
+          <option value="lost">Przegrany</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Liczba gości</label><input id="iq-guests" type="number"></div>
+      <div class="field"><label>Data eventu</label><input id="iq-date" type="date"></div>
+    </div>
+    <div class="field"><label>ID sali (venue_id)</label><input id="iq-venue" placeholder="np. V-WAW-01"></div>
+    <div class="field"><label>Uwagi</label><textarea id="iq-notes"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('inquiry')">Anuluj</button>
+      <button class="btn btn-primary" onclick="saveInquiry()">Zapisz</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Osoba -->
+<div class="modal-bg" id="modal-person">
+  <div class="modal">
+    <h3 id="modal-person-title">Dodaj kontakt osobowy</h3>
+    <input type="hidden" id="person-edit-id">
+    <div class="field">
+      <label>Firma (Cn) *</label>
+      <select id="pf-contact-id"><option value="">— wybierz firmę —</option></select>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Imię *</label><input id="pf-first" placeholder="Jan"></div>
+      <div class="field"><label>Nazwisko *</label><input id="pf-last" placeholder="Kowalski"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Telefon</label><input id="pf-phone" placeholder="+48 600 000 000"></div>
+      <div class="field"><label>E-mail</label><input id="pf-email" placeholder="jan@firma.pl"></div>
+    </div>
+    <div class="field"><label>Uwagi</label><textarea id="pf-notes" placeholder="Preferowane godziny kontaktu, język..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('person')">Anuluj</button>
+      <button class="btn btn-primary" onclick="savePerson()">Zapisz</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://njlchhakwujlnazihoxh.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_hpgqwudCuHB-EBddtS453g_2zuFAJIP';
+const PIN = '1234';
+
+// ── AUTH ──────────────────────────────────────────────────
+function tryLogin() {
+  const val = document.getElementById('pin-input').value;
+  if (val === PIN) {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    loadAll();
+  } else {
+    document.getElementById('login-error').textContent = 'Nieprawidłowe hasło.';
+  }
+}
+document.getElementById('pin-input').addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); });
+function logout() {
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('pin-input').value = '';
+}
+
+// ── TABS ─────────────────────────────────────────────────
+function showTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── API ───────────────────────────────────────────────────
+async function api(method, table, body, id) {
+  const url = `${SUPABASE_URL}/rest/v1/${table}${id ? `?id=eq.${id}` : ''}`;
+  const headers = {
+    'apikey': SUPABASE_KEY,
+    'Authorization': `Bearer ${SUPABASE_KEY}`,
+    'Content-Type': 'application/json',
+    'Prefer': method === 'POST' ? 'return=representation' : 'return=representation'
+  };
+  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err);
+  }
+  return method === 'DELETE' ? null : res.json();
+}
+
+async function getAll(table, select = '*') {
+  const url = `${SUPABASE_URL}/rest/v1/${table}?select=${select}&order=id.asc`;
+  const res = await fetch(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+// ── LOAD ALL ──────────────────────────────────────────────
+let contactsList = [];
+function loadAll() {
+  loadContacts();
+  loadInquiries();
+  loadPersons();
+}
+
+// ── CONTACTS ──────────────────────────────────────────────
+async function loadContacts() {
+  const tbody = document.getElementById('contacts-body');
+  tbody.innerHTML = '<tr><td colspan="6" class="loading">Ładowanie...</td></tr>';
+  try {
+    const rows = await getAll('contacts');
+    contactsList = rows;
+    renderContacts(rows);
+    populateContactSelect(rows);
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty">Błąd: ${e.message}</td></tr>`;
+  }
+}
+
+function renderContacts(rows) {
+  const tbody = document.getElementById('contacts-body');
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty">Brak rekordów</td></tr>'; return; }
+  tbody.innerHTML = rows.map(r => `
+    <tr data-search="${(r.company||'').toLowerCase()} ${(r.company_key||'').toLowerCase()} ${(r.email_domain||'').toLowerCase()}">
+      <td><span class="token-badge">C${r.id}</span></td>
+      <td>${esc(r.company)}</td>
+      <td style="color:var(--text-dim);font-size:0.8rem">${esc(r.company_key||'')}</td>
+      <td>${esc(r.email_domain||'')}</td>
+      <td>${esc(r.role_title||'')}</td>
+      <td><div class="actions">
+        <button class="btn btn-secondary btn-sm" onclick="editContact(${r.id})">Edytuj</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecord('contacts', ${r.id}, loadContacts)">Usuń</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+function populateContactSelect(rows) {
+  const sel = document.getElementById('pf-contact-id');
+  sel.innerHTML = '<option value="">— wybierz firmę —</option>' +
+    rows.map(r => `<option value="${r.id}">C${r.id} — ${esc(r.company)}</option>`).join('');
+}
+
+function openModal(type) {
+  if (type === 'contact') {
+    document.getElementById('modal-contact-title').textContent = 'Dodaj firmę';
+    document.getElementById('contact-edit-id').value = '';
+    ['cf-company','cf-key','cf-domain','cf-role'].forEach(id => document.getElementById(id).value = '');
+  } else if (type === 'person') {
+    document.getElementById('modal-person-title').textContent = 'Dodaj kontakt osobowy';
+    document.getElementById('person-edit-id').value = '';
+    ['pf-first','pf-last','pf-phone','pf-email','pf-notes'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('pf-contact-id').value = '';
+  }
+  document.getElementById('modal-' + type).classList.add('open');
+}
+function closeModal(type) { document.getElementById('modal-' + type).classList.remove('open'); }
+
+function editContact(id) {
+  const r = contactsList.find(c => c.id === id);
+  if (!r) return;
+  document.getElementById('modal-contact-title').textContent = 'Edytuj firmę';
+  document.getElementById('contact-edit-id').value = id;
+  document.getElementById('cf-company').value = r.company || '';
+  document.getElementById('cf-key').value = r.company_key || '';
+  document.getElementById('cf-domain').value = r.email_domain || '';
+  document.getElementById('cf-role').value = r.role_title || '';
+  document.getElementById('modal-contact').classList.add('open');
+}
+
+async function saveContact() {
+  const id = document.getElementById('contact-edit-id').value;
+  const company = document.getElementById('cf-company').value.trim();
+  if (!company) { toast('Nazwa firmy jest wymagana', 'error'); return; }
+  const key = document.getElementById('cf-key').value.trim() ||
+    company.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+  const body = {
+    company,
+    company_key: key,
+    email_domain: document.getElementById('cf-domain').value.trim() || null,
+    role_title: document.getElementById('cf-role').value.trim() || null,
+  };
+  try {
+    if (id) {
+      await api('PATCH', 'contacts', body, id);
+    } else {
+      await api('POST', 'contacts', body);
+    }
+    closeModal('contact');
+    toast('Zapisano firmę', 'success');
+    loadContacts();
+  } catch(e) { toast('Błąd: ' + e.message, 'error'); }
+}
+
+// ── INQUIRIES ─────────────────────────────────────────────
+let inquiriesList = [];
+async function loadInquiries() {
+  const tbody = document.getElementById('inquiries-body');
+  tbody.innerHTML = '<tr><td colspan="7" class="loading">Ładowanie...</td></tr>';
+  try {
+    const rows = await getAll('inquiries');
+    inquiriesList = rows;
+    renderInquiries(rows);
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="7" class="empty">Błąd: ${e.message}</td></tr>`;
+  }
+}
+
+const statusLabels = { new:'Nowe', offer_sent:'Oferta', contract:'Umowa', won:'Wygrany', lost:'Przegrany' };
+const statusClass  = { new:'status-new', offer_sent:'status-offer', contract:'status-contract', won:'status-won', lost:'status-lost' };
+
+function renderInquiries(rows) {
+  const tbody = document.getElementById('inquiries-body');
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">Brak rekordów</td></tr>'; return; }
+  tbody.innerHTML = rows.map(r => {
+    const st = r.status || 'new';
+    return `
+    <tr data-search="c${r.contact_id} ${(r.venue_id||'').toLowerCase()} ${st}">
+      <td style="font-family:monospace;font-size:0.82rem">${r.inquiry_id || `C${r.contact_id}_${r.id}`}</td>
+      <td><span class="token-badge">C${r.contact_id}</span></td>
+      <td>${esc(r.venue_id||'—')}</td>
+      <td>${r.guests_count ?? '—'}</td>
+      <td>${r.event_date ? r.event_date.slice(0,10) : '—'}</td>
+      <td><span class="status-badge ${statusClass[st]}">${statusLabels[st]||st}</span></td>
+      <td><div class="actions">
+        <button class="btn btn-secondary btn-sm" onclick="editInquiry(${r.id})">Edytuj</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecord('inquiries', ${r.id}, loadInquiries)">Usuń</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function editInquiry(id) {
+  const r = inquiriesList.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('modal-inquiry-title').textContent = 'Edytuj zapytanie';
+  document.getElementById('inquiry-edit-id').value = id;
+  document.getElementById('iq-id').value = r.inquiry_id || `C${r.contact_id}_${r.id}`;
+  document.getElementById('iq-status').value = r.status || 'new';
+  document.getElementById('iq-guests').value = r.guests_count || '';
+  document.getElementById('iq-date').value = r.event_date ? r.event_date.slice(0,10) : '';
+  document.getElementById('iq-venue').value = r.venue_id || '';
+  document.getElementById('iq-notes').value = r.notes || '';
+  document.getElementById('modal-inquiry').classList.add('open');
+}
+
+async function saveInquiry() {
+  const id = document.getElementById('inquiry-edit-id').value;
+  if (!id) return;
+  const body = {
+    status: document.getElementById('iq-status').value,
+    guests_count: parseInt(document.getElementById('iq-guests').value) || null,
+    event_date: document.getElementById('iq-date').value || null,
+    venue_id: document.getElementById('iq-venue').value.trim() || null,
+    notes: document.getElementById('iq-notes').value.trim() || null,
+  };
+  try {
+    await api('PATCH', 'inquiries', body, id);
+    closeModal('inquiry');
+    toast('Zapisano zapytanie', 'success');
+    loadInquiries();
+  } catch(e) { toast('Błąd: ' + e.message, 'error'); }
+}
+
+// ── PERSONS ───────────────────────────────────────────────
+let personsList = [];
+async function loadPersons() {
+  const tbody = document.getElementById('persons-body');
+  tbody.innerHTML = '<tr><td colspan="7" class="loading">Ładowanie...</td></tr>';
+  try {
+    const rows = await getAll('contact_persons');
+    personsList = rows;
+    renderPersons(rows);
+  } catch(e) {
+    if (e.message.includes('does not exist') || e.message.includes('relation')) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">Tabela <code>contact_persons</code> nie istnieje jeszcze w bazie. Uruchom skrypt SQL poniżej aby ją utworzyć.</td></tr>';
+    } else {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty">Błąd: ${e.message}</td></tr>`;
+    }
+  }
+}
+
+function renderPersons(rows) {
+  const tbody = document.getElementById('persons-body');
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">Brak rekordów</td></tr>'; return; }
+  tbody.innerHTML = rows.map(r => `
+    <tr data-search="${(r.first_name||'').toLowerCase()} ${(r.last_name||'').toLowerCase()} ${(r.personal_email||'').toLowerCase()}">
+      <td><span class="token-badge">C${r.contact_id}</span></td>
+      <td>${esc(r.first_name||'')}</td>
+      <td>${esc(r.last_name||'')}</td>
+      <td>${esc(r.phone||'—')}</td>
+      <td>${esc(r.personal_email||'—')}</td>
+      <td style="color:var(--text-dim);font-size:0.82rem">${esc(r.notes||'')}</td>
+      <td><div class="actions">
+        <button class="btn btn-secondary btn-sm" onclick="editPerson(${r.id})">Edytuj</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecord('contact_persons', ${r.id}, loadPersons)">Usuń</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+function editPerson(id) {
+  const r = personsList.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('modal-person-title').textContent = 'Edytuj kontakt osobowy';
+  document.getElementById('person-edit-id').value = id;
+  document.getElementById('pf-contact-id').value = r.contact_id;
+  document.getElementById('pf-first').value = r.first_name || '';
+  document.getElementById('pf-last').value = r.last_name || '';
+  document.getElementById('pf-phone').value = r.phone || '';
+  document.getElementById('pf-email').value = r.personal_email || '';
+  document.getElementById('pf-notes').value = r.notes || '';
+  document.getElementById('modal-person').classList.add('open');
+}
+
+async function savePerson() {
+  const id = document.getElementById('person-edit-id').value;
+  const contactId = document.getElementById('pf-contact-id').value;
+  const first = document.getElementById('pf-first').value.trim();
+  const last = document.getElementById('pf-last').value.trim();
+  if (!contactId || !first || !last) { toast('Firma, imię i nazwisko są wymagane', 'error'); return; }
+  const body = {
+    contact_id: parseInt(contactId),
+    first_name: first,
+    last_name: last,
+    phone: document.getElementById('pf-phone').value.trim() || null,
+    personal_email: document.getElementById('pf-email').value.trim() || null,
+    notes: document.getElementById('pf-notes').value.trim() || null,
+  };
+  try {
+    if (id) {
+      await api('PATCH', 'contact_persons', body, id);
+    } else {
+      await api('POST', 'contact_persons', body);
+    }
+    closeModal('person');
+    toast('Zapisano', 'success');
+    loadPersons();
+  } catch(e) { toast('Błąd: ' + e.message, 'error'); }
+}
+
+// ── DELETE ────────────────────────────────────────────────
+async function deleteRecord(table, id, reload) {
+  if (!confirm('Na pewno usunąć ten rekord?')) return;
+  try {
+    await api('DELETE', table, null, id);
+    toast('Usunięto', 'success');
+    reload();
+  } catch(e) { toast('Błąd: ' + e.message, 'error'); }
+}
+
+// ── UTILS ─────────────────────────────────────────────────
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function filterTable(tableId, q) {
+  const rows = document.querySelectorAll(`#${tableId} tbody tr`);
+  const lq = q.toLowerCase();
+  rows.forEach(r => {
+    const search = r.dataset.search || r.textContent.toLowerCase();
+    r.style.display = search.includes(lq) ? '' : 'none';
+  });
+}
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = type;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 3000);
+}
+
+// Close modals on bg click
+document.querySelectorAll('.modal-bg').forEach(bg => {
+  bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('open'); });
+});
+</script>
+</body>
+</html>
