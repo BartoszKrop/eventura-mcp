@@ -134,6 +134,30 @@
   .venue-meta { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; font-size: 0.82rem; color: var(--text-dim); }
   .venue-meta span strong { color: var(--text); }
   .venue-actions { display: flex; gap: 6px; margin-bottom: 12px; }
+  .venue-gear {
+    position: absolute; bottom: 14px; right: 14px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 1rem; color: var(--text-dim);
+    transition: all 0.15s;
+  }
+  .venue-gear:hover { border-color: var(--accent); color: var(--accent); }
+  .venue-gear-menu {
+    display: none; position: absolute; bottom: 50px; right: 14px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; z-index: 10;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4); min-width: 130px;
+  }
+  .venue-gear-menu.open { display: block; }
+  .venue-gear-menu button {
+    display: block; width: 100%; padding: 9px 14px;
+    background: none; border: none; color: var(--text);
+    font-size: 0.85rem; cursor: pointer; text-align: left;
+  }
+  .venue-gear-menu button:hover { background: var(--surface2); }
+  .venue-gear-menu button.danger { color: var(--danger); }
+  .venue-card { position: relative; }
   .venue-bookings-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); margin-bottom: 6px; }
   .booking-list { display: flex; flex-wrap: wrap; gap: 6px; }
   .booking-pill {
@@ -256,9 +280,9 @@
       <div class="table-wrap">
         <table id="contacts-table">
           <thead><tr>
-            <th>Customer ID</th><th>Nazwa firmy</th><th>Klucz</th><th>Zapytania</th><th>Akcje</th>
+            <th>Customer ID</th><th>Nazwa firmy</th><th>Klucz</th><th>Zapytania</th><th>Osoby kontaktowe</th><th>Akcje</th>
           </tr></thead>
-          <tbody id="contacts-body"><tr><td colspan="5" class="loading">Ładowanie...</td></tr></tbody>
+          <tbody id="contacts-body"><tr><td colspan="6" class="loading">Ładowanie...</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -279,6 +303,10 @@
         <h2>🔒 Kontakty osobowe</h2>
         <input class="search-input" placeholder="Szukaj..." oninput="filterTable('persons-table', this.value)">
         <button class="btn btn-primary" onclick="openPersonModal()">+ Dodaj osobę</button>
+      </div>
+      <div class="filter-banner" id="persons-filter-banner">
+        <span id="persons-filter-label"></span>
+        <button onclick="clearPersonsFilter()" title="Wyczyść filtr">✕</button>
       </div>
       <div class="table-wrap">
         <table id="persons-table">
@@ -489,19 +517,29 @@ function countInquiries(contactId) {
   return inquiriesList.filter(i => i.contact_id === contactId).length;
 }
 
+function countPersons(contactId) {
+  return personsList.filter(p => p.contact_id === contactId).length;
+}
+
 function renderContacts(rows) {
   const tbody = document.getElementById('contacts-body');
-  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty">Brak rekordów</td></tr>'; return; }
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty">Brak rekordów</td></tr>'; return; }
   tbody.innerHTML = rows.map(r => {
-    const cnt = countInquiries(r.contact_id);
+    const cntInq = countInquiries(r.contact_id);
+    const cntPer = countPersons(r.contact_id);
     return `
     <tr data-search="${(r.company||'').toLowerCase()} ${(r.company_key||'').toLowerCase()}">
       <td><span class="cid-badge" onclick="filterByContact(${r.contact_id}, '${esc(r.company)}')">C${r.contact_id}</span></td>
       <td>${esc(r.company)}</td>
       <td style="color:var(--text-dim);font-size:0.8rem">${esc(r.company_key||'')}</td>
       <td>
-        ${cnt > 0
-          ? `<button class="btn btn-secondary btn-sm" onclick="filterByContact(${r.contact_id}, '${esc(r.company)}')">${cnt} zapytań →</button>`
+        ${cntInq > 0
+          ? `<button class="btn btn-secondary btn-sm" onclick="filterByContact(${r.contact_id}, '${esc(r.company)}')">${cntInq} zapytań →</button>`
+          : `<span style="color:var(--text-dim);font-size:0.82rem">brak</span>`}
+      </td>
+      <td>
+        ${cntPer > 0
+          ? `<button class="btn btn-secondary btn-sm" onclick="filterByContactPersons(${r.contact_id}, '${esc(r.company)}')">${cntPer} ${cntPer === 1 ? 'osoba' : cntPer < 5 ? 'osoby' : 'osób'} →</button>`
           : `<span style="color:var(--text-dim);font-size:0.82rem">brak</span>`}
       </td>
       <td><div class="actions">
@@ -554,6 +592,26 @@ async function saveContact() {
     }
     loadContacts();
   } catch(e) { toast('Błąd: ' + e.message, 'error'); }
+}
+
+// ── PERSONS FILTER BY CONTACT ────────────────────────────
+let activePersonsFilter = null;
+
+function filterByContactPersons(contactId, companyName) {
+  activePersonsFilter = contactId;
+  document.getElementById('persons-filter-label').textContent = `Wyświetlane: osoby z firmy „${companyName}" (C${contactId})`;
+  document.getElementById('persons-filter-banner').classList.add('on');
+  renderPersons(personsList);
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-persons').classList.add('active');
+  document.querySelectorAll('nav button')[3].classList.add('active');
+}
+
+function clearPersonsFilter() {
+  activePersonsFilter = null;
+  document.getElementById('persons-filter-banner').classList.remove('on');
+  renderPersons(personsList);
 }
 
 // ── INQUIRY FILTER BY CONTACT ─────────────────────────────
@@ -702,15 +760,27 @@ function renderVenues(venues) {
           <span>💰 <strong>${feeStr}</strong>${perGuest}</span>
           ${v.features ? `<span>⭐ ${esc(v.features.slice(0,50))}${v.features.length>50?'…':''}</span>` : ''}
         </div>
-        <div class="venue-actions">
-          <button class="btn btn-secondary btn-sm" onclick="editVenue('${esc(v.venue_id)}')">Edytuj</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteRecord('venues', '${esc(v.venue_id)}', loadVenues)">Usuń</button>
+        <button class="venue-gear" onclick="toggleVenueMenu(this, event)" title="Opcje">⚙️</button>
+        <div class="venue-gear-menu">
+          <button onclick="editVenue('${esc(v.venue_id)}'); this.closest('.venue-gear-menu').classList.remove('open')">✏️ Edytuj</button>
+          <button class="danger" onclick="deleteRecord('venues', '${esc(v.venue_id)}', loadVenues); this.closest('.venue-gear-menu').classList.remove('open')">🗑️ Usuń</button>
         </div>
         <div class="venue-bookings-title">Zajęte terminy (${bks.length})</div>
         <div class="booking-list">${bookingsHtml}</div>
       </div>`;
     }).join('') + '</div>';
 }
+
+function toggleVenueMenu(btn, e) {
+  e.stopPropagation();
+  const menu = btn.nextElementSibling;
+  const isOpen = menu.classList.contains('open');
+  document.querySelectorAll('.venue-gear-menu.open').forEach(m => m.classList.remove('open'));
+  if (!isOpen) menu.classList.add('open');
+}
+document.addEventListener('click', () => {
+  document.querySelectorAll('.venue-gear-menu.open').forEach(m => m.classList.remove('open'));
+});
 
 function filterVenues(q) {
   document.querySelectorAll('.venue-card').forEach(c => {
@@ -792,10 +862,13 @@ async function loadPersons() {
 
 function renderPersons(rows) {
   const tbody = document.getElementById('persons-body');
-  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">Brak rekordów</td></tr>'; return; }
-  tbody.innerHTML = rows.map(r => `
+  const filtered = activePersonsFilter != null
+    ? rows.filter(r => r.contact_id === activePersonsFilter)
+    : rows;
+  if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">Brak rekordów</td></tr>'; return; }
+  tbody.innerHTML = filtered.map(r => `
     <tr data-search="${(r.first_name||'').toLowerCase()} ${(r.last_name||'').toLowerCase()} ${(r.personal_email||'').toLowerCase()}">
-      <td><span class="cid-badge" onclick="filterByContact(${r.contact_id}, '${esc(getCompanyName(r.contact_id))}')">C${r.contact_id}</span></td>
+      <td><span class="cid-badge" onclick="filterByContactPersons(${r.contact_id}, '${esc(getCompanyName(r.contact_id))}')">C${r.contact_id}</span></td>
       <td>${esc(r.first_name||'')}</td>
       <td>${esc(r.last_name||'')}</td>
       <td>${esc(r.phone||'—')}</td>
