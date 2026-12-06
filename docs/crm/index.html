@@ -228,7 +228,7 @@
 <!-- APP -->
 <div id="app">
   <header>
-    <div class="brand">Eventura CRM</div>
+    <div class="brand">Eventura CRM <span style="font-size:0.7rem;color:var(--text-dim);font-weight:400">· build 6.12-c</span></div>
     <nav>
       <button class="active" onclick="showTab('inquiries', this)">Zapytania</button>
       <button onclick="showTab('contacts', this)">Firmy</button>
@@ -522,11 +522,15 @@ async function loadContacts() {
 }
 
 function countInquiries(contactId) {
-  return inquiriesList.filter(i => i.contact_id === contactId).length;
+  return inquiriesList.filter(i => Number(i.contact_id) === Number(contactId)).length;
+}
+
+function plInq(n) {
+  return n === 1 ? 'zapytanie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 > 20)) ? 'zapytania' : 'zapytań';
 }
 
 function countPersons(contactId) {
-  return personsList.filter(p => p.contact_id === contactId).length;
+  return personsList.filter(p => Number(p.contact_id) === Number(contactId)).length;
 }
 
 function renderContacts(rows) {
@@ -542,7 +546,7 @@ function renderContacts(rows) {
       <td style="color:var(--text-dim);font-size:0.8rem">${esc(r.company_key||'')}</td>
       <td>
         ${cntInq > 0
-          ? `<button class="btn btn-secondary btn-sm" onclick="filterByContact(${r.contact_id}, '${esc(r.company)}')">${cntInq} zapytań →</button>`
+          ? `<button class="btn btn-secondary btn-sm" onclick="filterByContact(${r.contact_id}, '${esc(r.company)}')">${cntInq} ${plInq(cntInq)} →</button>`
           : `<span style="color:var(--text-dim);font-size:0.82rem">brak</span>`}
       </td>
       <td>
@@ -658,14 +662,14 @@ async function loadInquiries() {
 }
 
 function getCompanyName(contactId) {
-  const c = contactsList.find(x => x.contact_id === contactId);
+  const c = contactsList.find(x => Number(x.contact_id) === Number(contactId));
   return c ? c.company : '—';
 }
 
 function renderInquiries(rows) {
   const tbody = document.getElementById('inquiries-body');
   const filtered = activeContactFilter != null
-    ? rows.filter(r => r.contact_id === activeContactFilter)
+    ? rows.filter(r => Number(r.contact_id) === Number(activeContactFilter))
     : rows;
   if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="12" class="empty">Brak zapytań</td></tr>'; return; }
   tbody.innerHTML = filtered.map(r => `
@@ -873,7 +877,7 @@ async function loadPersons() {
 function renderPersons(rows) {
   const tbody = document.getElementById('persons-body');
   const filtered = activePersonsFilter != null
-    ? rows.filter(r => r.contact_id === activePersonsFilter)
+    ? rows.filter(r => Number(r.contact_id) === Number(activePersonsFilter))
     : rows;
   if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">Brak rekordów</td></tr>'; return; }
   tbody.innerHTML = filtered.map(r => `
