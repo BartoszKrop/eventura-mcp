@@ -265,24 +265,16 @@
   <div class="modal">
     <h3 id="modal-inquiry-title">Edytuj zapytanie</h3>
     <input type="hidden" id="inquiry-edit-id">
-    <div class="field-row">
-      <div class="field"><label>ID zapytania</label><input id="iq-id" disabled></div>
-      <div class="field"><label>Status</label>
-        <select id="iq-status">
-          <option value="new">Nowe</option>
-          <option value="offer_sent">Oferta wysłana</option>
-          <option value="contract">Umowa</option>
-          <option value="won">Wygrany</option>
-          <option value="lost">Przegrany</option>
-        </select>
-      </div>
+    <div class="field">
+      <label>ID zapytania</label><input id="iq-id" disabled>
+      <input type="hidden" id="iq-status">
     </div>
     <div class="field-row">
       <div class="field"><label>Liczba gości</label><input id="iq-guests" type="number"></div>
       <div class="field"><label>Data eventu</label><input id="iq-date" type="date"></div>
     </div>
-    <div class="field"><label>ID sali (venue_id)</label><input id="iq-venue" placeholder="np. V-WAW-01"></div>
-    <div class="field"><label>Uwagi</label><textarea id="iq-notes"></textarea></div>
+    <div class="field"><label>Proponowana sala (venue_id)</label><input id="iq-venue" placeholder="np. V-WAW-01"></div>
+    <div class="field"><label>Miasto</label><textarea id="iq-notes"></textarea></div>
     <div class="modal-actions">
       <button class="btn btn-secondary" onclick="closeModal('inquiry')">Anuluj</button>
       <button class="btn btn-primary" onclick="saveInquiry()">Zapisz</button>
@@ -350,7 +342,10 @@ function showTab(name, btn) {
 
 // ── API ───────────────────────────────────────────────────
 async function api(method, table, body, id) {
-  const pkCol = table === 'contacts' ? 'contact_id' : 'id';
+  const pkCol = table === 'contacts'        ? 'contact_id'
+              : table === 'inquiries'       ? 'inquiry_id'
+              : table === 'offers'          ? 'offer_id'
+              : 'id';
   const url = `${SUPABASE_URL}/rest/v1/${table}${id ? `?${pkCol}=eq.${id}` : ''}`;
   const headers = {
     'apikey': SUPABASE_KEY,
@@ -367,7 +362,10 @@ async function api(method, table, body, id) {
 }
 
 async function getAll(table, select = '*') {
-  const orderCol = table === 'contacts' ? 'contact_id' : 'id';
+  const orderCol = table === 'contacts' ? 'contact_id'
+                 : table === 'inquiries' ? 'inquiry_id'
+                 : table === 'offers'    ? 'offer_id'
+                 : 'id';
   const url = `${SUPABASE_URL}/rest/v1/${table}?select=${select}&order=${orderCol}.asc`;
   const res = await fetch(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } });
   if (!res.ok) throw new Error(await res.text());
@@ -494,31 +492,31 @@ function renderInquiries(rows) {
     const st = r.status || 'new';
     return `
     <tr data-search="c${r.contact_id} ${(r.venue_id||'').toLowerCase()} ${st}">
-      <td style="font-family:monospace;font-size:0.82rem">${r.inquiry_id || `C${r.contact_id}_${r.id}`}</td>
+      <td style="font-family:monospace;font-size:0.82rem">${esc(r.inquiry_id)}</td>
       <td><span class="token-badge">C${r.contact_id}</span></td>
-      <td>${esc(r.venue_id||'—')}</td>
+      <td>${esc(r.suggested_venue_id||r.venue_id||'—')}</td>
       <td>${r.guests_count ?? '—'}</td>
       <td>${r.event_date ? r.event_date.slice(0,10) : '—'}</td>
       <td><span class="status-badge ${statusClass[st]}">${statusLabels[st]||st}</span></td>
       <td><div class="actions">
-        <button class="btn btn-secondary btn-sm" onclick="editInquiry(${r.id})">Edytuj</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteRecord('inquiries', ${r.id}, loadInquiries)">Usuń</button>
+        <button class="btn btn-secondary btn-sm" onclick="editInquiry('${r.inquiry_id}')">Edytuj</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecord('inquiries', '${r.inquiry_id}', loadInquiries)">Usuń</button>
       </div></td>
     </tr>`;
   }).join('');
 }
 
 function editInquiry(id) {
-  const r = inquiriesList.find(x => x.id === id);
+  const r = inquiriesList.find(x => x.inquiry_id === id);
   if (!r) return;
   document.getElementById('modal-inquiry-title').textContent = 'Edytuj zapytanie';
-  document.getElementById('inquiry-edit-id').value = id;
-  document.getElementById('iq-id').value = r.inquiry_id || `C${r.contact_id}_${r.id}`;
+  document.getElementById('inquiry-edit-id').value = r.inquiry_id;
+  document.getElementById('iq-id').value = r.inquiry_id;
   document.getElementById('iq-status').value = r.status || 'new';
   document.getElementById('iq-guests').value = r.guests_count || '';
   document.getElementById('iq-date').value = r.event_date ? r.event_date.slice(0,10) : '';
-  document.getElementById('iq-venue').value = r.venue_id || '';
-  document.getElementById('iq-notes').value = r.notes || '';
+  document.getElementById('iq-venue').value = r.suggested_venue_id || '';
+  document.getElementById('iq-notes').value = r.city || '';
   document.getElementById('modal-inquiry').classList.add('open');
 }
 
@@ -526,11 +524,10 @@ async function saveInquiry() {
   const id = document.getElementById('inquiry-edit-id').value;
   if (!id) return;
   const body = {
-    status: document.getElementById('iq-status').value,
     guests_count: parseInt(document.getElementById('iq-guests').value) || null,
     event_date: document.getElementById('iq-date').value || null,
-    venue_id: document.getElementById('iq-venue').value.trim() || null,
-    notes: document.getElementById('iq-notes').value.trim() || null,
+    suggested_venue_id: document.getElementById('iq-venue').value.trim() || null,
+    city: document.getElementById('iq-notes').value.trim() || null,
   };
   try {
     await api('PATCH', 'inquiries', body, id);
