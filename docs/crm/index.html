@@ -118,6 +118,26 @@
   .loading { color: var(--text-dim); padding: 32px; text-align: center; font-size: 0.9rem; }
   .empty { color: var(--text-dim); padding: 32px; text-align: center; font-size: 0.9rem; }
 
+  /* TELEFON: tabele na całą szerokość ekranu */
+  @media (max-width: 700px) {
+    header { height: auto; flex-wrap: wrap; padding: 8px 10px; gap: 6px 10px; }
+    header .brand { order: 1; white-space: nowrap; }
+    .logout-btn { order: 2; margin-left: auto; }
+    nav { order: 3; flex: 1 1 100%; }
+    nav button { flex: 1; padding: 8px 4px; font-size: 0.82rem; white-space: nowrap; }
+    main { padding: 16px 0; }
+    .toolbar, .filter-banner { margin-left: 10px; margin-right: 10px; }
+    .search-input { width: 100%; flex: 1 1 100%; }
+    .table-wrap { border-left: none; border-right: none; border-radius: 0; }
+    th { padding: 8px 6px; white-space: normal; font-size: 0.7rem; letter-spacing: 0; }
+    td { padding: 8px 6px; font-size: 0.8rem; }
+    .actions { flex-wrap: wrap; gap: 4px; }
+    .btn-sm { padding: 4px 8px; font-size: 0.75rem; }
+    #contacts-table th:nth-child(3), #contacts-table td:nth-child(3) { display: none; }
+    #persons-table th:nth-child(6), #persons-table td:nth-child(6) { display: none; }
+    .venue-cards { grid-template-columns: 1fr; padding: 0 10px; }
+  }
+
   /* VENUE CARDS */
   .venue-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
   .venue-card {
