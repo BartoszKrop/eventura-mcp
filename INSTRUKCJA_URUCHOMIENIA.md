@@ -12,6 +12,18 @@ Czas: około 10–15 minut.
 
 ---
 
+## Szybka ścieżka (zalecana): jedno polecenie zamiast kroków 6–8
+
+Po pobraniu projektu i `uv sync` (Windows: kroki 1–5, Mac: kroki 1–5) uruchom w folderze `eventura-mcp`:
+
+```
+uv run python scripts/setup.py
+```
+
+Skrypt poprosi o adres bazy (wklej go od administratora i naciśnij Enter), sam zapisze `.env`, doda serwer `eventura` do konfiguracji Claude Desktop (z dobrą ścieżką do `uv`, także na Macu), zachowa Twoje inne serwery i sprawdzi połączenie. Na końcu zamknij Claude Desktop całkiem i uruchom go ponownie. Kroki ręczne poniżej są potrzebne tylko wtedy, gdy skrypt zgłosi błąd.
+
+---
+
 ## Windows
 
 ### 1. Claude Desktop
