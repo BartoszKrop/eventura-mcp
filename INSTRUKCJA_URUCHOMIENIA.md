@@ -58,8 +58,11 @@ uv run python scripts/check_db.py
 Ma wypisać `Baza: postgres`, kilka liczb i `OK: polaczenie dziala.`
 
 ### 8. Konfiguracja Claude Desktop
-1. W Claude Desktop wejdź w **Settings → Developer → Edit Config**. Otworzy się folder z plikiem `claude_desktop_config.json`.
-2. Otwórz ten plik w Notatniku i wklej poniższą treść. Podmień `TWOJA_NAZWA` na nazwę swojego użytkownika Windows (komenda `echo $env:USERNAME` w PowerShellu ją pokaże). Backslashe w ścieżce zapisujemy podwójnie.
+1. Znajdź plik `claude_desktop_config.json` (w niektórych wersjach aplikacji nie ma go w ustawieniach, wtedy działa to):
+   - naciśnij klawisz Windows i wpisz w wyszukiwarkę `claude_desktop_config.json`, albo
+   - naciśnij Win+R, wpisz `%APPDATA%\Claude` i Enter, plik jest w tym folderze.
+   Jeśli pliku nie ma, utwórz w tym folderze nowy plik tekstowy o tej nazwie (uważaj, żeby nie został `.txt` na końcu).
+2. Otwórz ten plik w Notatniku (prawy przycisk → Otwórz za pomocą → Notatnik) i wklej poniższą treść. Podmień `TWOJA_NAZWA` na nazwę swojego użytkownika Windows (komenda `echo $env:USERNAME` w PowerShellu ją pokaże). Backslashe w ścieżce zapisujemy podwójnie.
    ```json
    {
      "mcpServers": {
@@ -128,7 +131,10 @@ pwd
 Zapamiętaj wyniki. Claude Desktop na Macu nie widzi programu `uv` bez pełnej ścieżki, więc ten krok jest ważny.
 
 ### 9. Konfiguracja Claude Desktop
-1. W menu na górze ekranu wybierz **Claude → Settings → Developer → Edit Config**. Otworzy się folder z plikiem `claude_desktop_config.json`.
+1. Znajdź plik `claude_desktop_config.json` (w niektórych wersjach aplikacji nie ma go w ustawieniach, wtedy działa to):
+   - naciśnij Cmd+Spacja i wpisz `claude_desktop_config.json`, albo
+   - w Finderze wybierz Idź → Przejdź do folderu (Cmd+Shift+G), wpisz `~/Library/Application Support/Claude` i Enter.
+   Jeśli pliku nie ma, utwórz go w tym folderze (np. w TextEdit: Format → Utwórz zwykły tekst, zapisz pod tą nazwą).
 2. Otwórz plik w TextEdit i wklej (podmień ścieżki na te z kroku 8):
    ```json
    {
@@ -161,7 +167,7 @@ Wygenerowane oferty i umowy (PDF) zapisują się w folderze `output` w projekcie
 
 | Objaw | Co zrobić |
 |---|---|
-| W Claude Desktop nie ma narzędzi `eventura` | Zamknij aplikację całkiem (ikona w zasobniku → Quit, Mac: Cmd+Q) i uruchom ponownie. Sprawdź w **Settings → Developer**, czy serwer `eventura` ma status „running”. |
+| W Claude Desktop nie ma narzędzi `eventura` | Zamknij aplikację całkiem (ikona w zasobniku → Quit, Mac: Cmd+Q) i uruchom ponownie. Sprawdź w ustawieniach Claude Desktop (sekcja Developer, jeśli jest), czy serwer `eventura` ma status „running”, albo zajrzyj do logów poniżej. |
 | Na Macu serwer się nie uruchamia | W `command` musi być pełna ścieżka do `uv` z kroku 8, a nie samo `uv`. |
 | `check_db.py` pisze `Baza: sqlite` i błąd | Brakuje pliku `.env` albo linia `DATABASE_URL=` ma jeszcze `#` na początku. |
 | `check_db.py` pisze błąd połączenia | Sprawdź adres w `.env` (cały w jednej linii, bez spacji i nawiasów `[...]`). Projekt Supabase może być uśpiony: poproś administratora o jego wznowienie. |
