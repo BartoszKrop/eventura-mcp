@@ -47,20 +47,27 @@ def get_url() -> str:
                 if line.strip().startswith("DATABASE_URL="):
                     print(f"Uzywam adresu bazy z pliku {name}")
                     return line.split("=", 1)[1].strip()
-    print("Wklej adres bazy (zaczyna sie od postgresql://) i nacisnij Enter:")
-    return input("> ").strip()
+    shared = ROOT / "data" / "shared_db_url.txt"
+    if shared.exists():
+        for line in shared.read_text(encoding="utf-8-sig").splitlines():
+            if line.strip().startswith(("postgresql://", "postgres://")):
+                print("Uzywam wspolnej bazy online z pliku data/shared_db_url.txt")
+                return line.strip()
+    print("Brak adresu wspolnej bazy: uzywam lokalnej bazy SQLite (dane demo).")
+    return ""
 
 
 def main() -> int:
     url = get_url().strip().strip('"').strip("'")
     if url.startswith("DATABASE_URL="):
         url = url.split("=", 1)[1]
-    if not url.startswith(("postgresql://", "postgres://")) or "[YOUR" in url or " " in url:
+    local = not url
+    if not local and (not url.startswith(("postgresql://", "postgres://")) or "[YOUR" in url or " " in url):
         print("BLAD: to nie wyglada na adres bazy (postgresql://...). Popros administratora o poprawny.")
         return 1
 
     (ROOT / ".env").write_text(f"DATABASE_URL={url}\n", encoding="utf-8")
-    print("OK: zapisano .env")
+    print("OK: zapisano .env" + (" (tryb lokalny SQLite)" if local else ""))
 
     uv = shutil.which("uv")
     if not uv:
@@ -93,6 +100,11 @@ def main() -> int:
         cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"OK: dodano serwer eventura do {cfg_path}")
 
+    if local:
+        print("Tworze lokalna baze demo...")
+        if subprocess.run([uv, "run", "python", str(ROOT / "scripts" / "seed_db.py")], cwd=ROOT).returncode != 0:
+            print("BLAD: nie udalo sie utworzyc bazy lokalnej.")
+            return 1
     print("Sprawdzam polaczenie z baza...")
     r = subprocess.run([uv, "run", "python", str(ROOT / "scripts" / "check_db.py")], cwd=ROOT)
     if r.returncode != 0:

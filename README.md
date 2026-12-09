@@ -6,54 +6,44 @@ Projekt zaliczeniowy „Budowa i wykorzystanie systemów AI” (224390).
 
 ## Wymagania
 
-- Claude Desktop: https://claude.com/download
-- `uv` (instaluje też Pythona 3.10+): https://docs.astral.sh/uv/getting-started/installation/
-- `git`
+- Claude Desktop (konto Claude): https://claude.com/download
+- `uv` (instaluje też Pythona 3.10+): Windows `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`, Mac `curl -LsSf https://astral.sh/uv/install.sh | sh` (po instalacji zamknij i otwórz terminal)
+- `git` (Windows: `winget install --id Git.Git -e`, Mac: zainstaluje się po pierwszym użyciu)
 
-## Uruchomienie (lokalna baza SQLite, bez żadnych kluczy)
+## Uruchomienie (4 kroki, wszystko konfiguruje się samo)
 
-1. Pobierz projekt i zainstaluj zależności:
+1. Pobierz projekt:
    ```
    git clone https://github.com/BartoszKrop/eventura-mcp
    cd eventura-mcp
+   ```
+2. Zainstaluj zależności:
+   ```
    uv sync
    ```
-2. Utwórz bazę z danymi demo (`data/eventura.db`):
+3. Skonfiguruj wszystko jednym poleceniem:
    ```
-   uv run python scripts/seed_db.py
+   uv run python scripts/setup.py
    ```
-3. Sprawdź serwer bez Claude Desktop (testy i klient MCP):
-   ```
-   uv run --group dev pytest
-   uv run python scripts/demo_client.py
-   ```
-   Oczekiwany wynik testów: `263 passed`.
-4. W Claude Desktop otwórz *Settings → Developer → Edit Config* i dodaj (ścieżkę podmień na własną, backslashe w JSON podwójnie; plik wzorcowy: `claude_desktop_config.example.json`):
-   ```json
-   "mcpServers": {
-     "eventura": {
-       "command": "uv",
-       "args": ["--directory", "C:\\sciezka\\do\\eventura-mcp", "run", "server.py"]
-     }
-   },
-   ```
-   Na Macu w `command` wpisz pełną ścieżkę z `which uv`.
-5. Zamknij Claude Desktop całkiem (Windows: ikona w zasobniku → Quit, Mac: Cmd+Q) i uruchom ponownie.
-6. W nowym czacie wpisz: `Przygotuj ofertę dla Acme Software`. Serwer `eventura` jest pod „+” przy polu czatu (nie w „Plugins”). PDF-y trafiają do `output/`.
+   Skrypt sam: zapisze `.env` z adresem wspólnej bazy online (Supabase) z pliku `data/shared_db_url.txt`, doda serwer `eventura` do konfiguracji Claude Desktop (zachowa inne serwery) i sprawdzi połączenie. Na końcu wypisze `GOTOWE`. Gdy w pliku nie ma adresu bazy, skrypt utworzy lokalną bazę SQLite z danymi demo i też zadziała.
+4. Zamknij Claude Desktop całkiem (Windows: ikona w zasobniku → Quit, Mac: Cmd+Q) i uruchom ponownie. W nowym czacie wpisz: `Przygotuj ofertę dla Acme Software`. Serwer `eventura` jest pod „+” przy polu czatu (nie w „Plugins”). PDF-y trafiają do `output/`.
 
-Zgoda managera (po odmowie eksportu przy rabacie > 10% lub marży < 20%):
+Opcjonalnie sprawdź kod bez Claude Desktop: `uv run --group dev pytest` (oczekiwane `263 passed`) i `uv run python scripts/demo_client.py`.
+
+### Dostępy
+
+| Co | Wartość |
+|---|---|
+| Wspólna baza online (Supabase) | adres w `data/shared_db_url.txt` (rola `eventura_app`: odczyt, zapis zapytań, kontaktów i ofert; bez zgód) |
+| CRM (przeglądarka) | https://bartoszkrop.github.io/eventura-mcp/crm/, hasło `1234` |
+
+Zgoda managera (po odmowie eksportu przy rabacie > 10% lub marży < 20%) jest rejestrowana poza agentem, przez administratora:
 ```
 uv run python scripts/approve_offer.py OFR-XXXXXXXXXXXX --role manager --by imie.nazwisko
 ```
+(wymaga w `.env` adresu bazy administratora; w trybie lokalnym SQLite działa bez dodatkowej konfiguracji).
 
-## Wspólna baza Supabase (opcjonalnie, dla zespołu)
-
-1. Skopiuj `.env.example` do `.env` i odkomentuj `DATABASE_URL` z adresem poolera Supabase (region UE). `.env` nie trafia do repozytorium.
-2. Administrator raz zakłada schemat i dane: `uv run python scripts/seed_db.py --yes` (kasuje tabele we wspólnej bazie), potem w SQL Editorze wykonuje `scripts/supabase_roles.sql`.
-3. Sprawdź połączenie: `uv run python scripts/check_db.py` (ma wypisać `Baza: postgres` i `OK`).
-4. Gdy projekt Supabase jest uśpiony, narzędzia zwracają `DATA_UNAVAILABLE`: wznów go w panelu.
-
-Zespół może zamiast kroku 4 z instrukcji powyżej użyć `uv run python scripts/setup.py` (zapisze `.env` i doda serwer do konfiguracji Claude Desktop). Instrukcja dla Windows i Maca z rozwiązywaniem problemów: [INSTRUKCJA_URUCHOMIENIA.md](INSTRUKCJA_URUCHOMIENIA.md).
+Gdy projekt Supabase jest uśpiony, narzędzia zwracają `DATA_UNAVAILABLE`: wznów projekt w panelu Supabase.
 
 ## CRM: podgląd i edycja bazy w przeglądarce
 
@@ -81,3 +71,22 @@ docs/crm/               strona CRM i skrypty SQL
 docs/                   SPECYFIKACJA_MCP.md, ARCHITEKTURA_CHMUROWA.md, OPIS_ROZWIAZANIA.md
 requirements.txt        zależności (alternatywa dla uv: python -m venv .venv, pip install -r requirements.txt)
 ```
+
+## Konfiguracja ręczna (tylko gdy `setup.py` zgłosi błąd)
+
+1. **Baza.** Skopiuj `.env.example` do `.env` (Windows `copy`, Mac `cp`) i usuń `#` z początku linii `DATABASE_URL=`, wklejając po `=` adres z `data/shared_db_url.txt` (bez spacji i cudzysłowów). Bez wspólnej bazy zostaw linię zakomentowaną i uruchom `uv run python scripts/seed_db.py` (lokalna baza SQLite).
+2. **Test połączenia:** `uv run python scripts/check_db.py` ma wypisać `Baza: postgres` (albo `sqlite`) i `OK: polaczenie dziala.`
+3. **Claude Desktop:** *Settings → Developer → Edit Config* i dodaj do `claude_desktop_config.json` (wzór: `claude_desktop_config.example.json`; ścieżkę podmień na własną, w JSON backslashe podwójnie, na Macu w `command` pełna ścieżka z `which uv`):
+   ```json
+   "mcpServers": {
+     "eventura": {
+       "command": "uv",
+       "args": ["--directory", "C:\\sciezka\\do\\eventura-mcp", "run", "server.py"]
+     }
+   },
+   ```
+   Gdy plik nie jest dostępny w ustawieniach: Windows `%APPDATA%\Claude` (nowsze instalacje także `%LOCALAPPDATA%\Claude-Data`), Mac `~/Library/Application Support/Claude`.
+4. Zrestartuj Claude Desktop (krok 4 wyżej). Logi serwera: Windows `%APPDATA%\Claude\logs\mcp-server-eventura.log`, Mac `~/Library/Logs/Claude/mcp-server-eventura.log`.
+5. Nowa baza Supabase od zera (administrator): `uv run python scripts/seed_db.py --yes` (kasuje tabele), potem `scripts/supabase_roles.sql` w SQL Editorze.
+
+Szczegółowa wersja dla Windows i Maca z rozwiązywaniem problemów: [INSTRUKCJA_URUCHOMIENIA.md](INSTRUKCJA_URUCHOMIENIA.md).

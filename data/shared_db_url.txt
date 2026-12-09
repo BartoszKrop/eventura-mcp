@@ -1,0 +1,1 @@
+# Wklej ponizej adres wspolnej bazy Supabase (rola eventura_app), jedna linia zaczynajaca sie od postgresql://
