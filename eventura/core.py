@@ -721,10 +721,49 @@ def offer_fingerprint(venue_id: str, guests: int, tier: str, tech: str, discount
     return "OFR-" + hashlib.sha256(raw.encode()).hexdigest()[:12].upper()
 
 
+MAX_ALTERNATIVES = 2
+
+
+def _prepare_alternatives(offer_data: dict, main_calc: dict, event_date: str | None) -> tuple[list[dict], list[dict]]:
+    """Do 2 sal alternatywnych z tymi samymi parametrami (goscie, catering, technika, rabat). Ceny liczy serwer.
+    Pomijane (z powodem): ta sama sala, brak sali lub pojemnosci, zajety termin, blokada regulaminowa bez zgody managera."""
+    raw = offer_data.get("alternative_venue_ids") or []
+    if not isinstance(raw, list):
+        raise ToolInputError("INVALID_OFFER_DATA", "alternative_venue_ids musi byc lista identyfikatorow sal")
+    ok: list[dict] = []
+    skipped: list[dict] = []
+    seen = {main_calc["venue"]["venue_id"]}
+    for item in raw:
+        vid = validate_venue_id(item)
+        if vid in seen:
+            continue
+        seen.add(vid)
+        if len(ok) >= MAX_ALTERNATIVES:
+            skipped.append({"venue_id": vid, "reason": f"limit {MAX_ALTERNATIVES} alternatyw"})
+            continue
+        try:
+            alt = calculate_event_cost(vid, offer_data["guests_count"], offer_data["catering_tier"],
+                                       offer_data["tech_package"], offer_data.get("discount", 0))
+        except ToolInputError as e:
+            skipped.append({"venue_id": vid, "reason": str(e)})
+            continue
+        if event_date:
+            st = db.booking_status(vid, event_date)
+            if st:
+                skipped.append({"venue_id": vid, "reason": f"zajeta {event_date} ({_status_label(st)})"})
+                continue
+        if alt["policy"]["requires_manager_approval"] and "manager" not in db.get_approvals(alt["offer_id"]):
+            skipped.append({"venue_id": vid, "reason": "blokada regulaminowa (rabat/marza) bez zgody managera"})
+            continue
+        ok.append(alt)
+    return ok, skipped
+
+
 def prepare_offer(offer_data: dict) -> dict:
     """Waliduje dane oferty, PRZELICZA wycene po stronie serwera (nie ufa kwotom od modelu),
     sprawdza progi i zgody. Zwraca slownik gotowy do wygenerowania dokumentu albo zglasza ToolInputError."""
-    allowed = {"venue_id", "guests_count", "catering_tier", "tech_package", "discount", "contact", "event_name", "event_date", "notes", "inquiry_id"}
+    allowed = {"venue_id", "guests_count", "catering_tier", "tech_package", "discount", "contact", "event_name", "event_date", "notes", "inquiry_id",
+               "description", "recommendation_reason", "alternative_venue_ids"}
     if not isinstance(offer_data, dict):
         raise ToolInputError("INVALID_OFFER_DATA", "offer_data musi byc obiektem")
     extra = set(offer_data) - allowed
@@ -770,6 +809,11 @@ def prepare_offer(offer_data: dict) -> dict:
                 "Uzyj check_venue_availability lub search_venues z data, aby znalezc wolny termin lub inna sale",
             )
 
+    description = mask_pii(sanitize_text(offer_data.get("description") or "", 700))
+    reason = mask_pii(sanitize_text(offer_data.get("recommendation_reason") or "", 400))
+    injection += scan_for_injection(description + " " + reason)
+    alternatives, skipped = _prepare_alternatives(offer_data, calc, event_date)
+
     policy = calc["policy"]
     approvals = db.get_approvals(calc["offer_id"])
     if policy["requires_manager_approval"] and "manager" not in approvals:
@@ -789,6 +833,10 @@ def prepare_offer(offer_data: dict) -> dict:
         "event_name": event_name,
         "event_date": event_date,
         "notes": notes,
+        "description": description,
+        "recommendation_reason": reason,
+        "alternatives": alternatives,
+        "alternatives_skipped": skipped,
         "injection_flags": injection,
         "status": status,
         "approvals": sorted(approvals),
@@ -817,6 +865,9 @@ def summarize_offer_for_model(prep: dict, files: list[dict]) -> dict:
         "policy_status": c["policy"]["status"],
         "requires_legal_review": c["policy"]["requires_legal_review"],
         "injection_flags": prep["injection_flags"],
+        "alternatives": [{"venue_id": a["venue"]["venue_id"], "venue": a["venue"]["name"], "offer_id": a["offer_id"],
+                          "net_price": a["net_price"], "gross_price": a["gross_price"]} for a in prep.get("alternatives", [])],
+        "alternatives_skipped": prep.get("alternatives_skipped", []),
         "files": files,
         "next_step": (
             "Oferta ma status roboczy: nie wysylac klientowi bez zgody dzialu prawnego."
