@@ -405,3 +405,10 @@ def test_discount_prompt_asks_for_ready_to_send_manager_email_and_highlights_vio
     d, o = _run(_session_calls(calls))
     assert "GOTOWY DO WYSLANIA mail do managera" in d and "**Temat:**" in d and "notatki" in d
     assert "⛔ OFERTA ZABLOKOWANA" in d and "⛔ OFERTA ZABLOKOWANA" in o
+
+
+def test_prompts_listed_in_workflow_order():
+    async def calls(s):
+        return [p.name for p in (await s.list_prompts()).prompts]
+
+    assert _run(_session_calls(calls)) == ["zapytanie_z_maila", "alternatywna_sala", "ocen_rabat", "sprawdz_formalnosci", "przygotuj_oferte", "przygotuj_umowe"]

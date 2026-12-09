@@ -533,59 +533,6 @@ Kontakt: {contact or "brak"}
 Zapytanie: {iid or "brak"}"""
 
 
-@mcp.prompt(name="przygotuj_oferte", description="Pełna procedura przygotowania oferty (wystarczy inquiry_id albo dane ręczne)")
-def prompt_prepare_offer(inquiry_id: str = "", contact_token: str = "", venue_id: str = "", city: str = "", event_date: str = "", guests_count: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", company: str = "") -> str:
-    data, contact, iid = _resolve(inquiry_id, contact_token, locals())
-    return f"""Przygotuj ofertę eventową B2B dla klienta {contact or MISSING}.
-{data}
-
-{OFFER_RULES}
-
-1. Ustal sale wedlug zasad wspolnych (search_venues wymaga miasta i liczby gosci). Alternatywy (inne sale lub terminy, compare_venues) pokazuj tylko wtedy, gdy handlowiec o to poprosi.
-2. Wywolaj calculate_event_cost (wymaga sali, liczby gosci, cateringu i techniki). Gdy rabatu brak, policz bez rabatu i napisz, ze rabatu nie podano.
-3. Wywolaj validate_event_policy z net_price i margin_pct.
-4. Przy BLOKADZIE (rabat > 10% lub marza < 20%) NIE eksportuj. Przy netto > 100 000 PLN zaznacz weryfikacje prawna.
-{POLICY_VIEW}
-5. Wybierz WARIANT REKOMENDOWANY i do 2 ALTERNATYW (tylko wolne w terminie, o ile sa; compare_venues dla kandydatow o odpowiedniej pojemnosci). Rekomendowany to ten, ktory najlepiej odpowiada zyczeniom klienta (wskazana sala, miasto, termin, charakter eventu) i regulaminowi; jesli klient wskazal jedna sale, jest ona rekomendowana. Napisz `recommendation_reason` (1-2 zdania, liczby wylacznie z narzedzi) oraz `description` (2-4 zdania po polsku: o jaki event chodzi i co proponujemy; tylko fakty z bloku DANE i maila, bez danych osobowych, bez wymyslania). Alternatyw nie ma, gdy nic poza rekomendowana nie jest wolne: napisz to.
-6. Jesli nie ma blokady i znasz sale, liczbe gosci, catering, technike i kontakt, wywolaj export_event_offer (PDF), przekazujac event_date, inquiry_id, description, recommendation_reason i alternative_venue_ids, jesli sa. Pokaz handlowcowi wybrane warianty z cenami z odpowiedzi narzedzia i powody pominiecia alternatyw (alternatives_skipped). Brak daty, nazwy wydarzenia czy uwag NIE blokuje eksportu: w PDF zostana kropki do recznego dopisania. Nie wpisuj tam "None" ani "nie podano".
-
-{_footer("Zgodność z regulaminem: <tabela jak wyzej>" + chr(10) + "Cena netto/brutto: <kwoty albo brak>" + chr(10) + "Marża: <procent albo brak>" + chr(10) + "Status oferty: <OK / BLOKADA / DRAFT_LEGAL_PENDING / NIEKOMPLETNA>", contact, iid)}"""
-
-
-@mcp.prompt(name="ocen_rabat", description="Ocena wniosku o rabat (wystarczy inquiry_id albo dane ręczne)")
-def prompt_discount_check(inquiry_id: str = "", venue_id: str = "", guests_count: str = "", discount: str = "", catering_tier: str = "", tech_package: str = "", contact: str = "", city: str = "", event_date: str = "", company: str = "") -> str:
-    data, contact_v, iid = _resolve(inquiry_id, contact, locals())
-    return f"""Oceń wniosek o rabat dla klienta {contact_v or MISSING}.
-{data}
-
-{COMMON_RULES}
-
-1. Ustal sale wedlug zasad wspolnych.
-2. Wywolaj max_allowed_discount i wskaz maksymalny rabat bez zgody managera oraz regule, ktora go ogranicza.
-3. Jesli rabat jest podany, wywolaj calculate_event_cost z tym rabatem i z rabatem 0, potem validate_event_policy. Jesli rabatu brak, NIE przyjmuj 0 jako wniosku: ocena to NIEKOMPLETNA.
-4. {POLICY_VIEW}
-5. {MANAGER_MAIL}
-
-{_footer("Ocena: <OK / WYMAGANA ZGODA MANAGERA / NIEKOMPLETNA>" + chr(10) + "Zgodność z regulaminem: <tabela jak wyzej>" + chr(10) + "Maksymalny rabat bez zgody: <procent albo brak>", contact_v, iid)}"""
-
-
-@mcp.prompt(name="sprawdz_formalnosci", description="Lista kontrolna wymogów formalnych dla eventu dowolnej wielkości (wystarczy inquiry_id, firma albo dane ręczne)")
-def prompt_large_event(inquiry_id: str = "", guests_count: str = "", city: str = "", venue_id: str = "", event_date: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", contact: str = "", company: str = "") -> str:
-    data, contact_v, iid = _resolve(inquiry_id, contact, locals(), _FIELDS)
-    return f"""Lista kontrolna wymogów formalnych eventu (dla każdej wielkości: od małych po imprezy masowe).
-{data}
-
-{COMMON_RULES}
-
-1. Pobierz regulamin i cennik narzedziem get_reference_documents (document=policy oraz pricing). Ustal sale wedlug zasad wspolnych.
-2. Gdy znasz catering i technike, wywolaj calculate_event_cost (pozycje obowiazkowe: ochrona, OC od 151 gosci), potem validate_event_policy z net_price i margin_pct. Gdy znasz tylko liczbe gosci, wywolaj validate_event_policy z total_cost=0.
-3. Wypisz wymogi formalne z pola formalities (kod, nazwa, wymagane / nie dotyczy / do ustalenia, termin z wyprzedzeniem) oraz notatki. Zaznacz, ze to modul demonstracyjny, nie porada prawna.
-4. Wypisz czynnosci reczne: weryfikacja prawna (netto > 100 000 PLN), zgoda managera (rabat > 10% lub marza < 20%).
-5. Dopytaj handlowca czy event jest publiczny (gdy nieznane).
-
-{_footer("Klasa wielkości: <do_50 / 51_150 / od_151 / impreza_masowa / brak danych>" + chr(10) + "Wymogi formalne: <lista kod: nazwa (wymagane / nie dotyczy / do ustalenia)>" + chr(10) + "Ochrona i OC: <kwoty / nie dotyczy / brak danych>" + chr(10) + "Wymagane zgody: <lista albo brak>", contact_v, iid)}"""
-
-
 @mcp.prompt(name="zapytanie_z_maila", description="Mail od klienta: ustal firme, wyciagnij parametry, dopytaj o braki, zapisz zapytanie")
 def prompt_inquiry_from_email(email_text: str, contact: str = "") -> str:
     text = sanitize_text(email_text, 3000)
@@ -650,6 +597,59 @@ def prompt_backup_plan(inquiry_id: str = "", venue_id: str = "", event_date: str
 3. Jesli sala jest zajeta, podaj najblizsze wolne terminy i wywolaj search_venues (miasto sali, liczba gosci, data). Jesli sali brak, a znasz miasto, liczbe gosci i date, od razu wywolaj search_venues.
 
 {_footer("Dostępność: <wolna / zajęta / nie sprawdzono>" + chr(10) + "Wolne terminy: <daty albo nie dotyczy>" + chr(10) + "Alternatywne sale: <nazwy albo nie dotyczy>", contact_v, iid)}"""
+
+
+@mcp.prompt(name="ocen_rabat", description="Ocena wniosku o rabat (wystarczy inquiry_id albo dane ręczne)")
+def prompt_discount_check(inquiry_id: str = "", venue_id: str = "", guests_count: str = "", discount: str = "", catering_tier: str = "", tech_package: str = "", contact: str = "", city: str = "", event_date: str = "", company: str = "") -> str:
+    data, contact_v, iid = _resolve(inquiry_id, contact, locals())
+    return f"""Oceń wniosek o rabat dla klienta {contact_v or MISSING}.
+{data}
+
+{COMMON_RULES}
+
+1. Ustal sale wedlug zasad wspolnych.
+2. Wywolaj max_allowed_discount i wskaz maksymalny rabat bez zgody managera oraz regule, ktora go ogranicza.
+3. Jesli rabat jest podany, wywolaj calculate_event_cost z tym rabatem i z rabatem 0, potem validate_event_policy. Jesli rabatu brak, NIE przyjmuj 0 jako wniosku: ocena to NIEKOMPLETNA.
+4. {POLICY_VIEW}
+5. {MANAGER_MAIL}
+
+{_footer("Ocena: <OK / WYMAGANA ZGODA MANAGERA / NIEKOMPLETNA>" + chr(10) + "Zgodność z regulaminem: <tabela jak wyzej>" + chr(10) + "Maksymalny rabat bez zgody: <procent albo brak>", contact_v, iid)}"""
+
+
+@mcp.prompt(name="sprawdz_formalnosci", description="Lista kontrolna wymogów formalnych dla eventu dowolnej wielkości (wystarczy inquiry_id, firma albo dane ręczne)")
+def prompt_large_event(inquiry_id: str = "", guests_count: str = "", city: str = "", venue_id: str = "", event_date: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", contact: str = "", company: str = "") -> str:
+    data, contact_v, iid = _resolve(inquiry_id, contact, locals(), _FIELDS)
+    return f"""Lista kontrolna wymogów formalnych eventu (dla każdej wielkości: od małych po imprezy masowe).
+{data}
+
+{COMMON_RULES}
+
+1. Pobierz regulamin i cennik narzedziem get_reference_documents (document=policy oraz pricing). Ustal sale wedlug zasad wspolnych.
+2. Gdy znasz catering i technike, wywolaj calculate_event_cost (pozycje obowiazkowe: ochrona, OC od 151 gosci), potem validate_event_policy z net_price i margin_pct. Gdy znasz tylko liczbe gosci, wywolaj validate_event_policy z total_cost=0.
+3. Wypisz wymogi formalne z pola formalities (kod, nazwa, wymagane / nie dotyczy / do ustalenia, termin z wyprzedzeniem) oraz notatki. Zaznacz, ze to modul demonstracyjny, nie porada prawna.
+4. Wypisz czynnosci reczne: weryfikacja prawna (netto > 100 000 PLN), zgoda managera (rabat > 10% lub marza < 20%).
+5. Dopytaj handlowca czy event jest publiczny (gdy nieznane).
+
+{_footer("Klasa wielkości: <do_50 / 51_150 / od_151 / impreza_masowa / brak danych>" + chr(10) + "Wymogi formalne: <lista kod: nazwa (wymagane / nie dotyczy / do ustalenia)>" + chr(10) + "Ochrona i OC: <kwoty / nie dotyczy / brak danych>" + chr(10) + "Wymagane zgody: <lista albo brak>", contact_v, iid)}"""
+
+
+@mcp.prompt(name="przygotuj_oferte", description="Pełna procedura przygotowania oferty (wystarczy inquiry_id albo dane ręczne)")
+def prompt_prepare_offer(inquiry_id: str = "", contact_token: str = "", venue_id: str = "", city: str = "", event_date: str = "", guests_count: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", company: str = "") -> str:
+    data, contact, iid = _resolve(inquiry_id, contact_token, locals())
+    return f"""Przygotuj ofertę eventową B2B dla klienta {contact or MISSING}.
+{data}
+
+{OFFER_RULES}
+
+1. Ustal sale wedlug zasad wspolnych (search_venues wymaga miasta i liczby gosci). Alternatywy (inne sale lub terminy, compare_venues) pokazuj tylko wtedy, gdy handlowiec o to poprosi.
+2. Wywolaj calculate_event_cost (wymaga sali, liczby gosci, cateringu i techniki). Gdy rabatu brak, policz bez rabatu i napisz, ze rabatu nie podano.
+3. Wywolaj validate_event_policy z net_price i margin_pct.
+4. Przy BLOKADZIE (rabat > 10% lub marza < 20%) NIE eksportuj. Przy netto > 100 000 PLN zaznacz weryfikacje prawna.
+{POLICY_VIEW}
+5. Wybierz WARIANT REKOMENDOWANY i do 2 ALTERNATYW (tylko wolne w terminie, o ile sa; compare_venues dla kandydatow o odpowiedniej pojemnosci). Rekomendowany to ten, ktory najlepiej odpowiada zyczeniom klienta (wskazana sala, miasto, termin, charakter eventu) i regulaminowi; jesli klient wskazal jedna sale, jest ona rekomendowana. Napisz `recommendation_reason` (1-2 zdania, liczby wylacznie z narzedzi) oraz `description` (2-4 zdania po polsku: o jaki event chodzi i co proponujemy; tylko fakty z bloku DANE i maila, bez danych osobowych, bez wymyslania). Alternatyw nie ma, gdy nic poza rekomendowana nie jest wolne: napisz to.
+6. Jesli nie ma blokady i znasz sale, liczbe gosci, catering, technike i kontakt, wywolaj export_event_offer (PDF), przekazujac event_date, inquiry_id, description, recommendation_reason i alternative_venue_ids, jesli sa. Pokaz handlowcowi wybrane warianty z cenami z odpowiedzi narzedzia i powody pominiecia alternatyw (alternatives_skipped). Brak daty, nazwy wydarzenia czy uwag NIE blokuje eksportu: w PDF zostana kropki do recznego dopisania. Nie wpisuj tam "None" ani "nie podano".
+
+{_footer("Zgodność z regulaminem: <tabela jak wyzej>" + chr(10) + "Cena netto/brutto: <kwoty albo brak>" + chr(10) + "Marża: <procent albo brak>" + chr(10) + "Status oferty: <OK / BLOKADA / DRAFT_LEGAL_PENDING / NIEKOMPLETNA>", contact, iid)}"""
 
 
 @mcp.prompt(name="przygotuj_umowe", description="Projekt umowy do podpisu (wystarczy inquiry_id albo dane ręczne)")
