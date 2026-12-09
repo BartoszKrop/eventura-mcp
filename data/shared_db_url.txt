@@ -1,1 +1,2 @@
-# Wklej ponizej adres wspolnej bazy Supabase (rola eventura_app), jedna linia zaczynajaca sie od postgresql://
+# Wspolna baza online (Supabase). Baza demo, zostanie usunieta po obronie.
+postgresql://postgres.njlchhakwujlnazihoxh:Cx5mccsrBBDaRMS7@aws-0-eu-central-1.pooler.supabase.com:5432/postgres

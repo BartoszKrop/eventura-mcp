@@ -34,14 +34,14 @@ Opcjonalnie sprawdź kod bez Claude Desktop: `uv run --group dev pytest` (oczeki
 
 | Co | Wartość |
 |---|---|
-| Wspólna baza online (Supabase) | adres w `data/shared_db_url.txt` (rola `eventura_app`: odczyt, zapis zapytań, kontaktów i ofert; bez zgód) |
+| Wspólna baza online (Supabase) | adres z hasłem w `data/shared_db_url.txt` (rola administratora: pełne uprawnienia, także zgody managera; baza demo, usunięta po obronie) |
 | CRM (przeglądarka) | https://bartoszkrop.github.io/eventura-mcp/crm/, hasło `1234` |
 
 Zgoda managera (po odmowie eksportu przy rabacie > 10% lub marży < 20%) jest rejestrowana poza agentem, przez administratora:
 ```
 uv run python scripts/approve_offer.py OFR-XXXXXXXXXXXX --role manager --by imie.nazwisko
 ```
-(wymaga w `.env` adresu bazy administratora; w trybie lokalnym SQLite działa bez dodatkowej konfiguracji).
+(działa od razu, bo adres w `.env` to rola administratora).
 
 Gdy projekt Supabase jest uśpiony, narzędzia zwracają `DATA_UNAVAILABLE`: wznów projekt w panelu Supabase.
 
