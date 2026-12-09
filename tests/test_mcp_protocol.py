@@ -404,7 +404,8 @@ def test_discount_prompt_asks_for_ready_to_send_manager_email_and_highlights_vio
 
     d, o = _run(_session_calls(calls))
     assert "GOTOWY DO WYSLANIA mail do managera" in d and "**Temat:**" in d and "notatki" in d
-    assert "⛔ OFERTA ZABLOKOWANA" in d and "⛔ OFERTA ZABLOKOWANA" in o
+    assert "⛔ OFERTA ZABLOKOWANA" in d and "⛔ OFERTA ZABLOKOWANA" not in o          # tabela P1-P4 tylko w weryfikacji; oferta tlumaczy blokade slowami
+    assert "odeslij do procedury weryfikacja_formalnosci" in o
 
 
 def test_prompts_listed_in_workflow_order():
@@ -431,6 +432,21 @@ def test_prompts_render_cleanly_and_offer_differs_from_verification():
         assert not re.search(r"ocen_rabat|sprawdz_formalnosci|plan_b|policy://", text), name   # stare nazwy
         assert text.count("Tabela wystepuje DOKLADNIE RAZ") <= 1, name
     offer, check = t["przygotuj_oferte"], t["weryfikacja_formalnosci"]
-    assert "Wariant rekomendowany:" in offer and "Alternatywy:" in offer and "export_event_offer" in offer
+    assert "WARIANT REKOMENDOWANY" in offer and "Alternatywy:" in offer and "export_event_offer" in offer
+    assert "Tabela wystepuje" not in offer and "Zgodnosc z regulaminem" not in offer and "dotyczy UMOWY" in offer   # oferta to rozmowa, nie tabela P1-P4
+    assert "Kontakt: C1\nZapytanie: C1_5" in check and "Kontakt: C1\nZapytanie: C1_5" in offer
     assert "export_event_offer" not in check and "Klasa wielkości" in check and "Klasa wielkości" not in offer
     assert "GOTOWY DO WYSLANIA mail" in check and "GOTOWY DO WYSLANIA mail" not in offer
+
+
+def test_contract_over_legal_threshold_is_blocked_over_protocol():
+    from eventura import core, db
+    big = {"venue_id": "V-WAW-03", "guests_count": 400, "catering_tier": "premium", "tech_package": "hybrid", "contact": "C1"}
+
+    async def calls(s):
+        offer = await s.call_tool("export_event_offer", {"offer_data": big})
+        contract = await s.call_tool("export_contract", {"offer_data": big})
+        return offer, contract
+
+    offer, contract = _run(_session_calls(calls))
+    assert not offer.is_error and contract.is_error and "LEGAL_REVIEW_REQUIRED" in _text(contract)

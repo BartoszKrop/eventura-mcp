@@ -74,8 +74,6 @@ def write_pdf(prep: dict) -> dict:
         return Paragraph(escape(str(text)), style)
 
     story = [P("Eventura Sp. z o.o.", bold), P(f"Oferta nr {c['offer_id']}", h1)]
-    if prep["status"] != "FINAL":
-        story.append(P("⚠ WERSJA ROBOCZA: umowa wymaga weryfikacji przez dział prawny. Nie wysyłać klientowi bez zgody.", banner))
     story += [
         P(f"Data wystawienia: {prep['issue_date'].isoformat()}   |   Ważna do: {prep['valid_until'].isoformat()}"),
         Spacer(1, 6 * mm),
@@ -160,7 +158,7 @@ def write_contract(prep: dict) -> dict:
     ev = _fill(prep["event_date"])
     story = [
         P(f"UMOWA o organizację wydarzenia nr {number}", h1),
-        P("PROJEKT DO PODPISU" + ("" if prep["status"] == "FINAL" else ": wymaga jeszcze weryfikacji przez dział prawny"), bold),
+        P("PROJEKT DO PODPISU", bold),
         P(f"zawarta dnia {BLANK} w {BLANK} pomiędzy:"),
         P("1. Eventura Sp. z o.o. z siedzibą " + BLANK + ", KRS " + BLANK + ", NIP " + BLANK + ", REGON " + BLANK
           + ", reprezentowaną przez: " + BLANK + ", zwaną dalej „Wykonawcą”,"),

@@ -61,22 +61,29 @@ def test_approval_is_bound_to_exact_offer_parameters():
         core.prepare_offer(_offer(discount=15, guests_count=81))
 
 
-def test_legal_review_marks_draft_until_legal_approval():
+def test_offer_never_needs_legal_review_but_contract_is_blocked_until_approved():
     big = _offer(venue_id="V-WAW-03", guests_count=400, catering_tier="premium", tech_package="hybrid")
-    prep = core.prepare_offer(big)
-    assert prep["status"] == "DRAFT_LEGAL_PENDING"
-    assert "WERSJA ROBOCZA" in _pdf_text(documents.write_pdf(prep)["path"])
+    prep = core.prepare_offer(big)                                    # oferta dla klienta: bez weryfikacji prawnej
+    assert prep["status"] == "FINAL" and prep["legal_pending"] is True
+    text = _pdf_text(documents.write_pdf(prep)["path"])
+    assert "WERSJA ROBOCZA" not in text and "dział prawny" not in text
+    with pytest.raises(ToolInputError) as e:                          # umowa: blokada
+        core.prepare_contract(big)
+    assert e.value.code == "LEGAL_REVIEW_REQUIRED" and "--role legal" in str(e.value)
     db.record_approval(prep["calc"]["offer_id"], "legal", "dzial.prawny")
-    prep2 = core.prepare_offer(big)
-    assert prep2["status"] == "FINAL"
-    assert "WERSJA ROBOCZA" not in _pdf_text(documents.write_pdf(prep2)["path"])
+    contract = core.prepare_contract(big)
+    assert contract["legal_pending"] is False
+    assert "wymaga jeszcze weryfikacji" not in _pdf_text(documents.write_contract(contract)["path"])
 
 
 def test_manager_approval_does_not_replace_legal_approval():
     big = _offer(venue_id="V-WAW-03", guests_count=400, catering_tier="premium", tech_package="hybrid", discount=12)
     oid = core.calculate_event_cost("V-WAW-03", 400, "premium", "hybrid", 12)["offer_id"]
     db.record_approval(oid, "manager", "jan.manager")
-    assert core.prepare_offer(big)["status"] == "DRAFT_LEGAL_PENDING"
+    assert core.prepare_offer(big)["status"] == "FINAL"
+    with pytest.raises(ToolInputError) as e:
+        core.prepare_contract(big)
+    assert e.value.code == "LEGAL_REVIEW_REQUIRED"
 
 
 def test_csv_export_and_injection_safety(output_dir):

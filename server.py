@@ -214,8 +214,7 @@ def export_event_offer(offer_data: OfferData, format: Literal["pdf", "csv"] = "p
     """Generuje kosztorys oferty do pliku PDF lub CSV (w folderze output/ serwera).
 
     Serwer ponownie przelicza wycenę i progi. Przy blokadzie (rabat > 10% lub marża < 20%) odmawia eksportu do czasu
-    zgody managera zarejestrowanej poza systemem AI. Przy wartości > 100 000 PLN netto oferta dostaje status roboczy
-    (DRAFT_LEGAL_PENDING). Plik: <inquiry_id lub kontakt>_oferta. Prawdziwe dane osoby kontaktowej są wstawiane lokalnie w pliku, nie wracają do modelu.
+    zgody managera zarejestrowanej poza systemem AI. Weryfikacja prawna dotyczy umowy, nie oferty. Plik: <inquiry_id lub kontakt>_oferta. Prawdziwe dane osoby kontaktowej są wstawiane lokalnie w pliku, nie wracają do modelu.
 
     Args:
         offer_data: Parametry oferty (patrz pola obiektu).
@@ -234,7 +233,8 @@ def export_event_offer(offer_data: OfferData, format: Literal["pdf", "csv"] = "p
 def export_contract(offer_data: OfferData) -> dict:
     """Generuje na prosbe handlowca projekt umowy do podpisu (PDF, plik <inquiry_id lub kontakt>_umowa w folderze
     output/). Brakujace dane to kropki do recznego wypelnienia. Niczego nie wysyla. Przy blokadzie (rabat > 10%
-    lub marza < 20%) wymaga zgody managera zarejestrowanej poza systemem AI.
+    lub marza < 20%) wymaga zgody managera, a przy netto > 100 000 PLN takze weryfikacji prawnej (LEGAL_REVIEW_REQUIRED); obie zgody
+    rejestruje czlowiek poza systemem AI i bez nich umowa nie powstaje.
 
     Args:
         offer_data: Parametry oferty, do ktorej powstaje umowa.
@@ -243,8 +243,7 @@ def export_contract(offer_data: OfferData) -> dict:
     file_info = documents.write_contract(prep)
     core.record_export(prep, file_info, "contract")
     result = core.summarize_offer_for_model(prep, [file_info])
-    result["next_step"] = ("Projekt zapisany lokalnie, nic nie wyslano. Handlowiec sprawdza go i uzupelnia puste pola."
-                           + ("" if prep["status"] == "FINAL" else " Przed podpisem wymagana weryfikacja dzialu prawnego."))
+    result["next_step"] = "Projekt zapisany lokalnie, nic nie wyslano. Handlowiec sprawdza go i uzupelnia puste pola."
     return result
 
 
@@ -431,14 +430,14 @@ COMMON_RULES = """Zasady wspolne dla wszystkich procedur:
 - Wybor sali: sala z bloku DANE (reczna albo wczesniej zaproponowana). Jesli ma date, sprawdz ja check_venue_availability. Gdy sali brak albo jest zajeta, wywolaj search_venues i wez najtansza wolna; zaznacz zmiane.
 - Gdy gosci jest wiecej niz 150, ochrona i OC sa obowiazkowe.
 - Gdy handlowiec uzupelni braki w czacie, zapisz je save_inquiry (z tym samym inquiry_id, jesli jest) i dokoncz pominiete kroki.
-- Styl: zwiezle i konkretnie, po polsku, bez wstepow, bez powtarzania tych samych informacji w roznych miejscach, bez dopowiadania tego, o co nie pytano. Liczby wylacznie z narzedzi.
+- Styl: po polsku, naturalnie i uprzejmie, jak doswiadczony doradca mowiacy do handlowca (pelne zdania, nie sucha lista pol), ale bez zbednych wstepow, bez powtarzania tych samych informacji w roznych miejscach i bez dopowiadania tego, o co nie pytano. Liczby wylacznie z narzedzi.
 - Nie licz cen samodzielnie, nie rezerwuj sal i nie przyznawaj wyjatkow od regulaminu.
 - Jesli blok DANE zaczyna sie od "WYBOR SPRAWY" albo "USTALENIE FIRMY", NAJPIERW zapytaj handlowca (wypisz opcje) i nie wywoluj zadnych narzedzi liczacych, eksportujacych ani zapisujacych do czasu odpowiedzi."""
 
 
 POLICY_VIEW = """Pokaz zgodnosc z regulaminem jako czytelna tabele (po jednym wierszu na regule z validate_event_policy, wartosci z narzedzia, nie wlasne):
 | | Reguła | Wartość | Limit | Skutek |
-Znaczniki: ⛔ = naruszenie blokujace (P1 rabat, P2 marza): pogrub caly wiersz i w skutku napisz "BLOKADA: wymagana zgoda managera". ⚠️ = wymaga dzialania, ale nie blokuje (P3 ochrona i OC, P4 weryfikacja prawna). ✅ = w normie. ❔ = nie oceniono (brak danych).
+Znaczniki: ⛔ = naruszenie blokujace (P1 rabat, P2 marza): pogrub caly wiersz i w skutku napisz "BLOKADA: wymagana zgoda managera". ⚠️ = wymaga dzialania, ale nie blokuje oferty (P3 ochrona i OC; P4 weryfikacja prawna dotyczy UMOWY: bez zgody dzialu prawnego umowa sie nie wygeneruje). ✅ = w normie. ❔ = nie oceniono (brak danych).
 Tabela wystepuje DOKLADNIE RAZ w odpowiedzi, nigdy jej nie powtarzaj w innej formie ani w bloku koncowym.
 Naglowek (pierwsza linia) to sam werdykt i lista kodow regul, bez powtarzania liczb z tabeli: gdy jest choc jedno ⛔: "## ⛔ OFERTA ZABLOKOWANA: P1, P2"; gdy sa tylko ⚠️: "## ⚠️ OFERTA WYMAGA DZIAŁAŃ: P3, P4"; gdy wszystko ✅: "## ✅ OFERTA ZGODNA Z REGULAMINEM".
 Kolumna Skutek: maks. 8 slow, konkret (np. "BLOKADA: zgoda managera", "ochrona i OC wliczone w cenę", "weryfikacja prawna umowy"). Dla ✅ zostaw pusta."""
@@ -529,7 +528,8 @@ def _footer(body: str, contact: str, iid: str) -> str:
 {body}
 Braki: <pola do uzupełnienia z krotkim powodem, tylko gdy nie wynika on z nazwy pola; albo "brak">
 Następny krok: <jedno zdanie: konkretna czynnosc handlowca>
-Kontakt: {contact or "brak"} · Zapytanie: {iid or "brak"}"""
+Kontakt: {contact or "brak"}
+Zapytanie: {iid or "brak"}"""
 
 
 @mcp.prompt(name="zapytanie_z_maila", description="Mail od klienta: ustal firme, wyciagnij parametry, dopytaj o braki, zapisz zapytanie")
@@ -609,7 +609,7 @@ def prompt_formalities_check(inquiry_id: str = "", guests_count: str = "", city:
 1. Pobierz regulamin i cennik narzedziem get_reference_documents (document=policy oraz pricing). Ustal sale wedlug zasad wspolnych.
 2. Gdy znasz catering i technike, wywolaj calculate_event_cost (pozycje obowiazkowe: ochrona, OC od 151 gosci) z podanym rabatem (jesli jest) i z rabatem 0, potem validate_event_policy z net_price i margin_pct. Gdy znasz tylko liczbe gosci, wywolaj validate_event_policy z total_cost=0.
 3. Gdy znasz sale, liczbe gosci, catering i technike, wywolaj max_allowed_discount. Jesli rabatu brak, NIE przyjmuj 0 jako wniosku: rabat oceniasz jako NIEKOMPLETNY, a formalnosci sprawdz mimo to.
-4. Zgodnosc z regulaminem (naglowek i tabela, a pod nimi blok koncowy, na samym koncu ewentualny mail):
+4. Zgodnosc z regulaminem: naglowek, pod nim 1-2 zdania komentarza zwyklym jezykiem (co z tego wynika dla handlowca), potem tabela, potem blok koncowy, a na samym koncu ewentualny mail:
 {POLICY_VIEW}
 5. Wypisz wymogi formalne z pola formalities (kod, nazwa, status, termin z wyprzedzeniem, jesli jest). To modul demonstracyjny, nie porada prawna: napisz to najwyzej raz, w jednym zdaniu na koncu Nastepnego kroku, a nie osobna linia.
 6. Zgody reczne: weryfikacja prawna (netto > 100 000 PLN), zgoda managera (rabat > 10% lub marza < 20%). Czy event jest publiczny: dopytaj tylko gdy nieznane, w Brakach.
@@ -626,17 +626,23 @@ def prompt_prepare_offer(inquiry_id: str = "", contact_token: str = "", venue_id
 
 {OFFER_RULES}
 
-1. Ustal sale wedlug zasad wspolnych (search_venues wymaga miasta i liczby gosci). Alternatywy (inne sale lub terminy, compare_venues) pokazuj tylko wtedy, gdy handlowiec o to poprosi.
-2. Wywolaj calculate_event_cost (wymaga sali, liczby gosci, cateringu i techniki). Gdy rabatu brak, policz bez rabatu i napisz, ze rabatu nie podano.
+Kroki:
+1. Ustal sale wedlug zasad wspolnych (search_venues wymaga miasta i liczby gosci). Alternatyw dla ZAJETEJ sali nie szukaj sam (to robi procedura alternatywna_sala), ale alternatywy do oferty (krok 5) wybierz zawsze.
+2. Wywolaj calculate_event_cost (wymaga sali, liczby gosci, cateringu i techniki). Gdy rabatu brak, policz bez rabatu i powiedz, ze rabatu nie podano.
 3. Wywolaj validate_event_policy z net_price i margin_pct.
-4. Przy BLOKADZIE (rabat > 10% lub marza < 20%) NIE eksportuj i NIE pisz maila do managera: w Nastepnym kroku odeslij do procedury weryfikacja_formalnosci. Przy netto > 100 000 PLN zaznacz weryfikacje prawna.
-5. Zgodnosc z regulaminem (naglowek i tabela, a pod nimi blok koncowy):
-{POLICY_VIEW}
-6. Wybierz WARIANT REKOMENDOWANY i do 2 ALTERNATYW (tylko wolne w terminie, o ile sa; compare_venues dla kandydatow o odpowiedniej pojemnosci). Rekomendowany to ten, ktory najlepiej odpowiada zyczeniom klienta (wskazana sala, miasto, termin, charakter eventu) i regulaminowi; jesli klient wskazal jedna sale, jest ona rekomendowana. Napisz `recommendation_reason` (1-2 zdania, liczby wylacznie z narzedzi) oraz `description` (2-4 zdania po polsku: o jaki event chodzi i co proponujemy; tylko fakty z bloku DANE i maila, bez danych osobowych, bez wymyslania). Alternatyw nie ma, gdy nic poza rekomendowana nie jest wolne: napisz to.
-7. Jesli nie ma blokady i znasz sale, liczbe gosci, catering, technike i kontakt, wywolaj export_event_offer (PDF), przekazujac event_date, inquiry_id, description, recommendation_reason i alternative_venue_ids, jesli sa. Pokaz handlowcowi wybrane warianty z cenami z odpowiedzi narzedzia i powody pominiecia alternatyw (alternatives_skipped). Brak daty, nazwy wydarzenia czy uwag NIE blokuje eksportu: w PDF zostana kropki do recznego dopisania. Nie wpisuj tam "None" ani "nie podano".
+4. Przy BLOKADZIE (rabat > 10% lub marza < 20%) NIE eksportuj i NIE pisz maila do managera: wyjasnij prostymi slowami, co blokuje (z liczbami z narzedzi), i odeslij do procedury weryfikacja_formalnosci. Weryfikacja prawna dotyczy UMOWY, nie oferty: w ofercie o niej nie wspominaj.
+5. Wybierz WARIANT REKOMENDOWANY i do 2 ALTERNATYW (tylko wolne w terminie, o ile sa; compare_venues dla kandydatow o odpowiedniej pojemnosci). Rekomendowany to ten, ktory najlepiej odpowiada zyczeniom klienta (wskazana sala, miasto, termin, charakter eventu); jesli klient wskazal jedna sale, jest ona rekomendowana. Napisz `recommendation_reason` (1-2 zdania, liczby wylacznie z narzedzi) oraz `description` (2-4 zdania po polsku: o jaki event chodzi i co proponujemy; tylko fakty z bloku DANE i maila, bez danych osobowych, bez wymyslania).
+6. Jesli nie ma blokady i znasz sale, liczbe gosci, catering, technike i kontakt, wywolaj export_event_offer (PDF), przekazujac event_date, inquiry_id, description, recommendation_reason i alternative_venue_ids, jesli sa. Brak daty, nazwy wydarzenia czy uwag NIE blokuje eksportu: w PDF zostana kropki do recznego dopisania. Nie wpisuj tam "None" ani "nie podano".
 
-{_footer(PARAMS_LINE + chr(10) + "Wariant rekomendowany: <sala (venue_id)>: <dlaczego, 1 zdanie z liczbami z narzędzi>" + chr(10) + "Alternatywy: <sala (venue_id) · netto · różnica do rekomendowanego; albo brak wolnych / pominięte (powód)>" + chr(10) + "Wycena: <netto / brutto / marża / numer OFR; przy rabacie dodaj netto i marżę bez rabatu>" + chr(10) + "Status: <OK / BLOKADA / DRAFT_LEGAL_PENDING / NIEKOMPLETNA>; plik: <ścieżka albo nie wyeksportowano>", contact, iid)}"""
-
+Odpowiedz jak doradca, ktory rozmawia z handlowcem: pelnymi zdaniami, cieplo i konkretnie, a NIE wypelniona formatka ani raport z pol. Bez tabeli regulaminowej i bez naglowkow typu "Status". Kolejnosc:
+- Na start 2-3 zdania: co proponujesz klientowi i dlaczego wlasnie ta sala (pojemnosc, termin, cena, dopasowanie do tego, czego klient chce). Np. "Dla <firma> polecam <sala>, bo ...".
+- Krotka lista wyceny: netto, brutto, marza, rabat (jesli jest) i numer OFR. Przy rabacie dodaj, ile wynosi cena bez rabatu.
+- Alternatywy: po jednym zdaniu na alternatywe (sala, cena, o ile taniej lub drozej). Gdy nic poza rekomendowana nie jest wolne, powiedz to jednym zdaniem; gdy serwer pominal alternatywe, napisz dlaczego.
+- Plik: gdzie jest oferta (sciezka) albo, przy blokadzie, dlaczego jej nie wyeksportowales.
+- Na koncu jedno zdanie o tym, co handlowiec robi dalej; jesli sa braki, wymien je w tym zdaniu.
+Zakoncz dwiema osobnymi liniami:
+Kontakt: {contact or "brak"}
+Zapytanie: {iid or "brak"}"""
 
 @mcp.prompt(name="przygotuj_umowe", description="Projekt umowy do podpisu (wystarczy inquiry_id albo dane ręczne)")
 def prompt_prepare_contract(inquiry_id: str = "", venue_id: str = "", event_date: str = "", guests_count: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", contact: str = "", city: str = "", company: str = "") -> str:
@@ -648,9 +654,9 @@ def prompt_prepare_contract(inquiry_id: str = "", venue_id: str = "", event_date
 
 1. Parametry musza byc zgodne z oferta. Tu NIE zmieniaj sali na inna: jesli sali, liczby gosci, cateringu lub techniki brak, wypisz brak i nie generuj umowy. Brak rabatu w obu zrodlach oznacza oferte bez rabatu (nie przekazuj pola discount).
 2. Wywolaj export_contract (z event_date i inquiry_id, jesli sa) oraz z `description`: 2-3 zdania po polsku o przedmiocie umowy (rodzaj wydarzenia i zakres), tylko na podstawie bloku DANE i ustalen z handlowcem, bez danych osobowych i bez wymyslania.
-3. Przy MANAGER_APPROVAL_REQUIRED podaj handlowcowi dokladna komende z komunikatu i poczekaj. Sam zgody nie rejestrujesz.
+3. Przy MANAGER_APPROVAL_REQUIRED (zgoda managera) albo LEGAL_REVIEW_REQUIRED (weryfikacja prawna przy netto > 100 000 PLN) umowa NIE powstaje: wytlumacz to prostymi slowami, podaj handlowcowi dokladna komende z komunikatu dla wlasciwej osoby i poczekaj. Sam zgody nie rejestrujesz.
 
-{_footer("Umowa: <sala (venue_id)> · <data> · <liczba gości> gości · catering <tier> · technika <pakiet> · rabat <X%>" + chr(10) + "Plik: <ścieżka albo nie wygenerowano (powód)> · oferta <OFR albo brak> · status <OK / DRAFT_LEGAL_PENDING / BLOKADA>", contact_v, iid)}"""
+{_footer("Umowa: <sala (venue_id)> · <data> · <liczba gości> gości · catering <tier> · technika <pakiet> · rabat <X%>" + chr(10) + "Plik: <ścieżka albo nie wygenerowano (powód)> · oferta <OFR albo brak> · status <wygenerowana / BLOKADA: zgoda managera / BLOKADA: weryfikacja prawna>", contact_v, iid)}"""
 
 
 if __name__ == "__main__":

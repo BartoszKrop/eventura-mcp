@@ -822,8 +822,9 @@ def prepare_offer(offer_data: dict) -> dict:
             f"oferta {calc['offer_id']} jest zablokowana ({'; '.join(policy['reasons'])}). "
             f"Zgode rejestruje manager poza systemem AI: python scripts/approve_offer.py {calc['offer_id']} --role manager --by <imie.nazwisko>",
         )
+    # weryfikacja prawna dotyczy UMOWY (prepare_contract), nie oferty: oferta dla klienta jest zawsze gotowa, gdy przejdzie blokady P1/P2
     legal_pending = policy["requires_legal_review"] and "legal" not in approvals
-    status = "DRAFT_LEGAL_PENDING" if legal_pending else "FINAL"
+    status = "FINAL"
 
     return {
         "calc": calc,
@@ -839,6 +840,7 @@ def prepare_offer(offer_data: dict) -> dict:
         "alternatives_skipped": skipped,
         "injection_flags": injection,
         "status": status,
+        "legal_pending": legal_pending,
         "approvals": sorted(approvals),
         "issue_date": db.today(),
         "valid_until": db.today() + timedelta(days=db.load_pricing()["offer_validity_days"]),
@@ -847,8 +849,19 @@ def prepare_offer(offer_data: dict) -> dict:
 
 def prepare_contract(offer_data: dict) -> dict:
     """Projekt umowy do podpisu, tworzony na prosbe handlowca. Nie wymaga wczesniejszej rejestracji akceptacji
-    klienta (akceptacja to podpis na umowie). Blokada regulaminowa (zgoda managera) nadal obowiazuje."""
-    return prepare_offer(offer_data)
+    klienta (akceptacja to podpis na umowie). Blokada regulaminowa (zgoda managera) nadal obowiazuje. Umowa o wartosci
+    ponad prog P4 powstaje dopiero po zarejestrowanej weryfikacji prawnej (LEGAL_REVIEW_REQUIRED)."""
+    prep = prepare_offer(offer_data)
+    if prep["legal_pending"]:
+        oid = prep["calc"]["offer_id"]
+        limit = db.load_policy_rules()["legal_review_threshold_net_pln"]
+        raise ToolInputError(
+            "LEGAL_REVIEW_REQUIRED",
+            f"umowa do oferty {oid} wymaga weryfikacji przez dzial prawny (netto {prep['calc']['net_price']:,.2f} PLN > {limit:,} PLN), "
+            f"a zgody nie ma w systemie. Zgode rejestruje dzial prawny poza systemem AI: "
+            f"python scripts/approve_offer.py {oid} --role legal --by <imie.nazwisko>",
+        )
+    return prep
 
 
 def summarize_offer_for_model(prep: dict, files: list[dict]) -> dict:
@@ -869,9 +882,5 @@ def summarize_offer_for_model(prep: dict, files: list[dict]) -> dict:
                           "net_price": a["net_price"], "gross_price": a["gross_price"]} for a in prep.get("alternatives", [])],
         "alternatives_skipped": prep.get("alternatives_skipped", []),
         "files": files,
-        "next_step": (
-            "Oferta ma status roboczy: nie wysylac klientowi bez zgody dzialu prawnego."
-            if prep["status"] != "FINAL"
-            else "Oferte do klienta wysyla handlowiec po przegladzie."
-        ),
+        "next_step": "Dokument zapisany lokalnie, nic nie wyslano. Handlowiec sprawdza go przed przekazaniem klientowi.",
     }
