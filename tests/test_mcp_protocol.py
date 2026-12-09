@@ -43,7 +43,7 @@ def test_server_exposes_required_components():
     assert {"save_inquiry", "list_inquiries", "create_contact", "export_contract"} <= tools
     assert {"policy://event", "pricing://current", "venues://catalog", "legal://terms", "contacts://directory"} <= resources
     assert "contacts://{contact_id}" in templates
-    assert {"przygotuj_oferte", "ocen_rabat", "sprawdz_formalnosci"} <= prompts
+    assert {"przygotuj_oferte", "weryfikacja_formalnosci"} <= prompts
     assert {"zapytanie_z_maila", "alternatywna_sala"} <= prompts
 
 
@@ -215,7 +215,7 @@ def test_inquiry_from_email_prompt_suggests_create_contact_when_unknown():
 
 def test_discount_request_check_prompt_accepts_inquiry_id():
     async def calls(s):
-        return await s.get_prompt("ocen_rabat", {"inquiry_id": "C1_5", "discount": "15"})
+        return await s.get_prompt("weryfikacja_formalnosci", {"inquiry_id": "C1_5", "discount": "15"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "C1_5" in text and "list_inquiries" in text and "Kontakt: C1" in text
@@ -223,7 +223,7 @@ def test_discount_request_check_prompt_accepts_inquiry_id():
 
 def test_large_event_checklist_prompt_accepts_inquiry_id():
     async def calls(s):
-        return await s.get_prompt("sprawdz_formalnosci", {"inquiry_id": "C2_1"})
+        return await s.get_prompt("weryfikacja_formalnosci", {"inquiry_id": "C2_1"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "C2_1" in text and "list_inquiries" in text and "Kontakt: C2" in text
@@ -263,7 +263,7 @@ def test_inquiry_id_alone_fills_all_prompts_and_missing_is_not_zero():
     async def calls(s):
         await s.call_tool("save_inquiry", {"contact": "C42", "city": "Gdańsk", "guests_count": 220, "catering_tier": "premium"})
         out = []
-        for name in ("przygotuj_oferte", "ocen_rabat", "sprawdz_formalnosci", "alternatywna_sala"):
+        for name in ("przygotuj_oferte", "weryfikacja_formalnosci", "alternatywna_sala"):
             out.append((await s.get_prompt(name, {"inquiry_id": "C42_1"})).messages[0].content.text)
         return out
 
@@ -289,7 +289,7 @@ def test_saved_discount_is_used_and_old_table_allows_missing():
     assert core.list_inquiries(inquiry_id="C1_1")["inquiries"][0]["discount"] == 18
 
     async def calls(s):
-        return await s.get_prompt("ocen_rabat", {"inquiry_id": "C1_1"})
+        return await s.get_prompt("weryfikacja_formalnosci", {"inquiry_id": "C1_1"})
 
     assert "[discount]: 18 (z zapytania)" in _run(_session_calls(calls)).messages[0].content.text
 
@@ -388,17 +388,17 @@ def test_reference_documents_tool_gives_model_access_to_policy_files():
 def test_prompts_have_polish_names_and_use_tool_instead_of_resources():
     async def calls(s):
         names = {p.name for p in (await s.list_prompts()).prompts}
-        text = (await s.get_prompt("sprawdz_formalnosci", {"inquiry_id": "C2_1"})).messages[0].content.text
+        text = (await s.get_prompt("weryfikacja_formalnosci", {"inquiry_id": "C2_1"})).messages[0].content.text
         return names, text
 
     names, text = _run(_session_calls(calls))
-    assert names == {"przygotuj_oferte", "ocen_rabat", "sprawdz_formalnosci", "zapytanie_z_maila", "alternatywna_sala", "przygotuj_umowe"}
+    assert names == {"przygotuj_oferte", "weryfikacja_formalnosci", "zapytanie_z_maila", "alternatywna_sala", "przygotuj_umowe"}
     assert "get_reference_documents" in text and "policy://" not in text
 
 
 def test_discount_prompt_asks_for_ready_to_send_manager_email_and_highlights_violations():
     async def calls(s):
-        d = (await s.get_prompt("ocen_rabat", {"inquiry_id": "C1_5", "discount": "15"})).messages[0].content.text
+        d = (await s.get_prompt("weryfikacja_formalnosci", {"inquiry_id": "C1_5", "discount": "15"})).messages[0].content.text
         o = (await s.get_prompt("przygotuj_oferte", {"inquiry_id": "C1_5"})).messages[0].content.text
         return d, o
 
@@ -411,4 +411,26 @@ def test_prompts_listed_in_workflow_order():
     async def calls(s):
         return [p.name for p in (await s.list_prompts()).prompts]
 
-    assert _run(_session_calls(calls)) == ["zapytanie_z_maila", "alternatywna_sala", "ocen_rabat", "sprawdz_formalnosci", "przygotuj_oferte", "przygotuj_umowe"]
+    assert _run(_session_calls(calls)) == ["zapytanie_z_maila", "alternatywna_sala", "weryfikacja_formalnosci", "przygotuj_oferte", "przygotuj_umowe"]
+
+
+def test_prompts_render_cleanly_and_offer_differs_from_verification():
+    import re
+
+    ARGS = {"zapytanie_z_maila": {"email_text": "Prosimy o wycene, 50 osob."}, "alternatywna_sala": {"inquiry_id": "C1_5"},
+            "weryfikacja_formalnosci": {"inquiry_id": "C1_5", "discount": "15"}, "przygotuj_oferte": {"inquiry_id": "C1_5", "discount": "15"},
+            "przygotuj_umowe": {"inquiry_id": "C1_5", "discount": "15"}}
+
+    async def calls(s):
+        return {n: (await s.get_prompt(n, ARGS[n])).messages[0].content.text
+                for n in ("zapytanie_z_maila", "alternatywna_sala", "weryfikacja_formalnosci", "przygotuj_oferte", "przygotuj_umowe")}
+
+    t = _run(_session_calls(calls))
+    for name, text in t.items():
+        assert not re.search(r"\{[A-Za-z_]+\}", text.replace("{MISSING}", "")), name          # nieuzupelniony placeholder
+        assert not re.search(r"ocen_rabat|sprawdz_formalnosci|plan_b|policy://", text), name   # stare nazwy
+        assert text.count("Tabela wystepuje DOKLADNIE RAZ") <= 1, name
+    offer, check = t["przygotuj_oferte"], t["weryfikacja_formalnosci"]
+    assert "Wariant rekomendowany:" in offer and "Alternatywy:" in offer and "export_event_offer" in offer
+    assert "export_event_offer" not in check and "Klasa wielkości" in check and "Klasa wielkości" not in offer
+    assert "GOTOWY DO WYSLANIA mail" in check and "GOTOWY DO WYSLANIA mail" not in offer

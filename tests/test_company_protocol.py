@@ -12,7 +12,7 @@ def test_new_tools_and_company_field_are_exposed():
 
     tools, prompts = _run(_session_calls(calls))
     assert {"find_company", "resolve_case", "list_offers"} <= set(tools)
-    for name in ("przygotuj_oferte", "przygotuj_umowe", "ocen_rabat", "alternatywna_sala", "sprawdz_formalnosci"):
+    for name in ("przygotuj_oferte", "przygotuj_umowe", "weryfikacja_formalnosci", "alternatywna_sala"):
         assert "company" in {a.name for a in prompts[name].arguments}, name
 
 
@@ -44,7 +44,7 @@ def test_prompt_with_company_and_many_cases_asks_before_working():
 def test_prompt_with_company_and_one_case_uses_it():
     async def calls(s):
         await s.call_tool("save_inquiry", {"contact": "C4", "city": "Gdańsk", "guests_count": 220})
-        return await s.get_prompt("ocen_rabat", {"company": "Finverse Bank Digital"})
+        return await s.get_prompt("weryfikacja_formalnosci", {"company": "Finverse Bank Digital"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "C4_1" in text and "[guests_count]: 220 (z zapytania)" in text and "WYBOR SPRAWY WYMAGANY" not in text
@@ -61,7 +61,7 @@ def test_prompt_with_unknown_company_does_not_invent_data():
 def test_large_event_checklist_covers_any_size():
     async def calls(s):
         await s.call_tool("save_inquiry", {"contact": "C5", "guests_count": 60})
-        return await s.get_prompt("sprawdz_formalnosci", {"inquiry_id": "C5_1"})
+        return await s.get_prompt("weryfikacja_formalnosci", {"inquiry_id": "C5_1"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "formalities" in text and "[guests_count]: 60 (z zapytania)" in text
