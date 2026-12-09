@@ -20,7 +20,7 @@ Wszystkie narzędzia przechodzą przez wspólny dekorator `guarded`: limit 60 wy
 |---|---|---|---|---|
 | 1 | `search_venues` | Sale w mieście mieszczące gości, od najtańszej (do 10) | `city`, `guests_count` (1–2000), `event_date?` | lista sal, `unavailable_on_date` |
 | 2 | `calculate_event_cost` | Pełna wycena: koszt własny, netto/brutto, rabat, marża | `venue_id`, `guests_count`, `catering_tier`, `tech_package`, `discount` (%) | ceny, `policy`, `offer_id` |
-| 3 | `validate_event_policy` | Progi P1–P4 i wymogi formalne wg wielkości | `guests_count`, `total_cost`, `discount`, `margin_pct?`, flagi `outdoor`, `sells_alcohol`, `music`, `public_event` | `status`, flagi zgód, `formalities` |
+| 3 | `validate_event_policy` | Progi P1–P4 i wymogi formalne wg wielkości | `guests_count`, `total_cost`, `discount`, `margin_pct?`, `public_event?` | `status`, flagi zgód, `formalities` |
 | 4 | `check_venue_availability` | Czy sala wolna w dniu | `venue_id`, `event_date` | dostępność |
 | 5 | `compare_venues` | Porównanie kilku sal pod kątem kosztu i terminu | `venue_ids[]`, parametry wyceny | tabela porównawcza |
 | 6 | `max_allowed_discount` | Maksymalny rabat bez zgody managera (próg P1 i P2) | `venue_id`, `guests_count`, `catering_tier`, `tech_package` | maks. rabat % |

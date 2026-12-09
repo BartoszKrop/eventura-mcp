@@ -58,13 +58,13 @@ def test_prompt_with_unknown_company_does_not_invent_data():
     assert "USTALENIE FIRMY" in text and "[guests_count]: (brak - do uzupelnienia)" in text
 
 
-def test_large_event_checklist_covers_any_size_and_shows_flags():
+def test_large_event_checklist_covers_any_size():
     async def calls(s):
-        await s.call_tool("save_inquiry", {"contact": "C5", "guests_count": 60, "outdoor": False})
+        await s.call_tool("save_inquiry", {"contact": "C5", "guests_count": 60})
         return await s.get_prompt("large_event_checklist", {"inquiry_id": "C5_1"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
-    assert "formalities" in text and "[outdoor]: nie (z zapytania)" in text and "[music]: (brak - do uzupelnienia)" in text
+    assert "formalities" in text and "[guests_count]: 60 (z zapytania)" in text
     assert "nie jest wymagana" not in text
 
 
