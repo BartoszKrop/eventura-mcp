@@ -452,7 +452,7 @@ OFFER_RULES = COMMON_RULES.replace(
     "Gdy sali brak albo jest zajeta, wywolaj search_venues i wez najtansza wolna; zaznacz zmiane.",
     "Gdy sali brak, wywolaj search_venues tylko dla podanej daty i wez najtansza wolna. Gdy wskazana sala jest zajeta "
     "albo w tym terminie nie ma wolnej, NIE zmieniaj sali ani daty i NIE szukaj alternatyw: napisz to i zapytaj, "
-    "czy uruchomic plan_b.",
+    "czy uruchomic procedure alternatywna_sala.",
 )
 
 
@@ -552,7 +552,7 @@ def prompt_prepare_offer(inquiry_id: str = "", contact_token: str = "", venue_id
 {_footer("Zgodność z regulaminem: <tabela jak wyzej>" + chr(10) + "Cena netto/brutto: <kwoty albo brak>" + chr(10) + "Marża: <procent albo brak>" + chr(10) + "Status oferty: <OK / BLOKADA / DRAFT_LEGAL_PENDING / NIEKOMPLETNA>", contact, iid)}"""
 
 
-@mcp.prompt(name="sprawdz_rabat", description="Ocena wniosku o rabat (wystarczy inquiry_id albo dane ręczne)")
+@mcp.prompt(name="ocen_rabat", description="Ocena wniosku o rabat (wystarczy inquiry_id albo dane ręczne)")
 def prompt_discount_check(inquiry_id: str = "", venue_id: str = "", guests_count: str = "", discount: str = "", catering_tier: str = "", tech_package: str = "", contact: str = "", city: str = "", event_date: str = "", company: str = "") -> str:
     data, contact_v, iid = _resolve(inquiry_id, contact, locals())
     return f"""Oceń wniosek o rabat dla klienta {contact_v or MISSING}.
@@ -569,7 +569,7 @@ def prompt_discount_check(inquiry_id: str = "", venue_id: str = "", guests_count
 {_footer("Ocena: <OK / WYMAGANA ZGODA MANAGERA / NIEKOMPLETNA>" + chr(10) + "Zgodność z regulaminem: <tabela jak wyzej>" + chr(10) + "Maksymalny rabat bez zgody: <procent albo brak>", contact_v, iid)}"""
 
 
-@mcp.prompt(name="wymogi_formalne", description="Lista kontrolna wymogów formalnych dla eventu dowolnej wielkości (wystarczy inquiry_id, firma albo dane ręczne)")
+@mcp.prompt(name="sprawdz_formalnosci", description="Lista kontrolna wymogów formalnych dla eventu dowolnej wielkości (wystarczy inquiry_id, firma albo dane ręczne)")
 def prompt_large_event(inquiry_id: str = "", guests_count: str = "", city: str = "", venue_id: str = "", event_date: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", contact: str = "", company: str = "") -> str:
     data, contact_v, iid = _resolve(inquiry_id, contact, locals(), _FIELDS)
     return f"""Lista kontrolna wymogów formalnych eventu (dla każdej wielkości: od małych po imprezy masowe).
@@ -632,15 +632,15 @@ def prompt_inquiry_from_email(email_text: str, contact: str = "") -> str:
    suggested_venue_id. TEN KROK WYKONAJ ZAWSZE (po ustaleniu firmy), niezaleznie od wynikow krokow 2-4 - rowniez gdy
    zadna sala nie jest wolna, gdy brakuje wielu danych, albo gdy rabat przekracza regulamin. inquiry_id ma
    powstac dla kazdego obsluzonego maila, zeby mozna go bylo pozniej uzyc (recznie wpisac lub wskazac) w
-   przygotuj_oferte, sprawdz_rabat lub wymogi_formalne zamiast ponownie wpisywac te same dane.
+   przygotuj_oferte, ocen_rabat lub sprawdz_formalnosci zamiast ponownie wpisywac te same dane.
 6. {_footer("Firma: <nazwa z maila albo (nieznana)>", "<token Cn>", "<inquiry_id>")}
 Nie eksportuj oferty bez potwierdzenia handlowca."""
 
 
-@mcp.prompt(name="plan_b", description="Plan B: inny termin lub inna sala (wystarczy inquiry_id albo dane ręczne)")
+@mcp.prompt(name="alternatywna_sala", description="Alternatywy: inny termin lub inna sala, gdy wybrana jest zajęta (wystarczy inquiry_id albo dane ręczne)")
 def prompt_backup_plan(inquiry_id: str = "", venue_id: str = "", event_date: str = "", guests_count: str = "", city: str = "", contact: str = "", company: str = "") -> str:
     data, contact_v, iid = _resolve(inquiry_id, contact, locals())
-    return f"""Przygotuj plan B dla terminu wydarzenia.
+    return f"""Znajdź alternatywy dla terminu wydarzenia: inne wolne terminy i inne sale.
 {data}
 
 {COMMON_RULES}

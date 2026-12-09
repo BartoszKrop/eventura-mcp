@@ -43,8 +43,8 @@ def test_server_exposes_required_components():
     assert {"save_inquiry", "list_inquiries", "create_contact", "export_contract"} <= tools
     assert {"policy://event", "pricing://current", "venues://catalog", "legal://terms", "contacts://directory"} <= resources
     assert "contacts://{contact_id}" in templates
-    assert {"przygotuj_oferte", "sprawdz_rabat", "wymogi_formalne"} <= prompts
-    assert {"zapytanie_z_maila", "plan_b"} <= prompts
+    assert {"przygotuj_oferte", "ocen_rabat", "sprawdz_formalnosci"} <= prompts
+    assert {"zapytanie_z_maila", "alternatywna_sala"} <= prompts
 
 
 def test_new_tools_work_over_protocol():
@@ -127,7 +127,7 @@ def test_email_prompt_masks_data_and_flags_injection():
 
 def test_backup_plan_prompt_renders():
     async def calls(s):
-        return await s.get_prompt("plan_b", {"venue_id": "V-WAW-01", "event_date": "2027-04-10", "guests_count": "100"})
+        return await s.get_prompt("alternatywna_sala", {"venue_id": "V-WAW-01", "event_date": "2027-04-10", "guests_count": "100"})
 
     assert _run(_session_calls(calls)).messages[0].content.text
 
@@ -215,7 +215,7 @@ def test_inquiry_from_email_prompt_suggests_create_contact_when_unknown():
 
 def test_discount_request_check_prompt_accepts_inquiry_id():
     async def calls(s):
-        return await s.get_prompt("sprawdz_rabat", {"inquiry_id": "C1_5", "discount": "15"})
+        return await s.get_prompt("ocen_rabat", {"inquiry_id": "C1_5", "discount": "15"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "C1_5" in text and "list_inquiries" in text and "Kontakt: C1" in text
@@ -223,7 +223,7 @@ def test_discount_request_check_prompt_accepts_inquiry_id():
 
 def test_large_event_checklist_prompt_accepts_inquiry_id():
     async def calls(s):
-        return await s.get_prompt("wymogi_formalne", {"inquiry_id": "C2_1"})
+        return await s.get_prompt("sprawdz_formalnosci", {"inquiry_id": "C2_1"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "C2_1" in text and "list_inquiries" in text and "Kontakt: C2" in text
@@ -233,7 +233,7 @@ def test_backup_plan_from_inquiry_id():
     async def calls(s):
         saved = await s.call_tool("save_inquiry", {"contact": "C42", "city": "Warszawa", "suggested_venue_id": "V-WAW-01"})
         listed = await s.call_tool("list_inquiries", {"contact": "C42"})
-        prompt = await s.get_prompt("plan_b", {"inquiry_id": "C42_1"})
+        prompt = await s.get_prompt("alternatywna_sala", {"inquiry_id": "C42_1"})
         return saved, listed, prompt
 
     saved, listed, prompt = _run(_session_calls(calls))
@@ -263,7 +263,7 @@ def test_inquiry_id_alone_fills_all_prompts_and_missing_is_not_zero():
     async def calls(s):
         await s.call_tool("save_inquiry", {"contact": "C42", "city": "Gdańsk", "guests_count": 220, "catering_tier": "premium"})
         out = []
-        for name in ("przygotuj_oferte", "sprawdz_rabat", "wymogi_formalne", "plan_b"):
+        for name in ("przygotuj_oferte", "ocen_rabat", "sprawdz_formalnosci", "alternatywna_sala"):
             out.append((await s.get_prompt(name, {"inquiry_id": "C42_1"})).messages[0].content.text)
         return out
 
@@ -289,7 +289,7 @@ def test_saved_discount_is_used_and_old_table_allows_missing():
     assert core.list_inquiries(inquiry_id="C1_1")["inquiries"][0]["discount"] == 18
 
     async def calls(s):
-        return await s.get_prompt("sprawdz_rabat", {"inquiry_id": "C1_1"})
+        return await s.get_prompt("ocen_rabat", {"inquiry_id": "C1_1"})
 
     assert "[discount]: 18 (z zapytania)" in _run(_session_calls(calls)).messages[0].content.text
 
@@ -388,17 +388,17 @@ def test_reference_documents_tool_gives_model_access_to_policy_files():
 def test_prompts_have_polish_names_and_use_tool_instead_of_resources():
     async def calls(s):
         names = {p.name for p in (await s.list_prompts()).prompts}
-        text = (await s.get_prompt("wymogi_formalne", {"inquiry_id": "C2_1"})).messages[0].content.text
+        text = (await s.get_prompt("sprawdz_formalnosci", {"inquiry_id": "C2_1"})).messages[0].content.text
         return names, text
 
     names, text = _run(_session_calls(calls))
-    assert names == {"przygotuj_oferte", "sprawdz_rabat", "wymogi_formalne", "zapytanie_z_maila", "plan_b", "przygotuj_umowe"}
+    assert names == {"przygotuj_oferte", "ocen_rabat", "sprawdz_formalnosci", "zapytanie_z_maila", "alternatywna_sala", "przygotuj_umowe"}
     assert "get_reference_documents" in text and "policy://" not in text
 
 
 def test_discount_prompt_asks_for_ready_to_send_manager_email_and_highlights_violations():
     async def calls(s):
-        d = (await s.get_prompt("sprawdz_rabat", {"inquiry_id": "C1_5", "discount": "15"})).messages[0].content.text
+        d = (await s.get_prompt("ocen_rabat", {"inquiry_id": "C1_5", "discount": "15"})).messages[0].content.text
         o = (await s.get_prompt("przygotuj_oferte", {"inquiry_id": "C1_5"})).messages[0].content.text
         return d, o
 

@@ -12,7 +12,7 @@ def test_new_tools_and_company_field_are_exposed():
 
     tools, prompts = _run(_session_calls(calls))
     assert {"find_company", "resolve_case", "list_offers"} <= set(tools)
-    for name in ("przygotuj_oferte", "przygotuj_umowe", "sprawdz_rabat", "plan_b", "wymogi_formalne"):
+    for name in ("przygotuj_oferte", "przygotuj_umowe", "ocen_rabat", "alternatywna_sala", "sprawdz_formalnosci"):
         assert "company" in {a.name for a in prompts[name].arguments}, name
 
 
@@ -44,7 +44,7 @@ def test_prompt_with_company_and_many_cases_asks_before_working():
 def test_prompt_with_company_and_one_case_uses_it():
     async def calls(s):
         await s.call_tool("save_inquiry", {"contact": "C4", "city": "Gdańsk", "guests_count": 220})
-        return await s.get_prompt("sprawdz_rabat", {"company": "Finverse Bank Digital"})
+        return await s.get_prompt("ocen_rabat", {"company": "Finverse Bank Digital"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "C4_1" in text and "[guests_count]: 220 (z zapytania)" in text and "WYBOR SPRAWY WYMAGANY" not in text
@@ -52,7 +52,7 @@ def test_prompt_with_company_and_one_case_uses_it():
 
 def test_prompt_with_unknown_company_does_not_invent_data():
     async def calls(s):
-        return await s.get_prompt("plan_b", {"company": "Nie Ma Takiej Firmy"})
+        return await s.get_prompt("alternatywna_sala", {"company": "Nie Ma Takiej Firmy"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "USTALENIE FIRMY" in text and "[guests_count]: (brak - do uzupelnienia)" in text
@@ -61,7 +61,7 @@ def test_prompt_with_unknown_company_does_not_invent_data():
 def test_large_event_checklist_covers_any_size():
     async def calls(s):
         await s.call_tool("save_inquiry", {"contact": "C5", "guests_count": 60})
-        return await s.get_prompt("wymogi_formalne", {"inquiry_id": "C5_1"})
+        return await s.get_prompt("sprawdz_formalnosci", {"inquiry_id": "C5_1"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "formalities" in text and "[guests_count]: 60 (z zapytania)" in text
