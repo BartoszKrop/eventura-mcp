@@ -16,8 +16,9 @@ GRANT SELECT ON venues, bookings, contacts, approvals, inquiries, offers, audit_
 
 -- zapis: zapytania, nowe kontakty (bez danych osobowych), rejestr ofert, log audytowy
 GRANT INSERT, UPDATE ON inquiries TO eventura_app;
-GRANT INSERT ON contacts, offers, audit_log TO eventura_app;
-GRANT USAGE, SELECT ON SEQUENCE contacts_contact_id_seq, offers_id_seq, audit_log_id_seq TO eventura_app;
+GRANT INSERT ON contacts, offers, audit_log, approvals TO eventura_app;
+GRANT USAGE, SELECT ON SEQUENCE contacts_contact_id_seq, offers_id_seq, audit_log_id_seq, approvals_id_seq TO eventura_app;
 
--- BRAK zapisu do: approvals (zgody rejestruje czlowiek-administrator), venues, bookings (kalendarzem zarzadza administrator)
+-- zgody (approvals): agent rejestruje je narzedziem register_approval po oswiadczeniu handlowca (tylko INSERT, bez UPDATE/DELETE; wpis trafia tez do logu audytowego)
+-- BRAK zapisu do: venues, bookings (kalendarzem zarzadza administrator)
 -- BRAK UPDATE/DELETE na contacts: sprostowanie i usuniecie danych (RODO) wykonuje administrator skryptem gdpr_requests.py

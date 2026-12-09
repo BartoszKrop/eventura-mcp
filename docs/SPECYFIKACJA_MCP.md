@@ -1,16 +1,16 @@
 # Specyfikacja serwera MCP: Eventura (Asystent Wyceny Eventów B2B)
 
-Dokument do Raportu Analityczno-Regulacyjnego (sekcja „specyfikacja MCP”). Stan na 6.12.2026, wersja polityki `2026.11-demo`.
+Dokument do Raportu Analityczno-Regulacyjnego (sekcja „specyfikacja MCP”). Stan na 10.12.2026, wersja polityki `2026.11-demo`.
 
 ## 1. Rola agenta i zakres
 
 Agent jest asystentem handlowca w fikcyjnej agencji eventowej Eventura Sp. z o.o. (B2B). Pomaga: znaleźć firmę klienta, zapisać zapytanie z maila, wyszukać salę, wycenić event, sprawdzić regulamin i wymogi formalne, wygenerować ofertę (PDF/CSV) i projekt umowy.
 
-Agent **niczego nie zatwierdza**: zgody managera i weryfikację prawną rejestruje człowiek poza systemem AI (`scripts/approve_offer.py`). Agent niczego nie wysyła na zewnątrz.
+Agent **sam nie przyznaje wyjątków**: zgodę managera, dział prawny lub klienta rejestruje (`register_approval`) wyłącznie po oświadczeniu handlowca w czacie („szef zatwierdził”), bez dopytywania o dowody. Zgoda jest przypisana do jednej oferty i trafia do logu audytowego; ręcznie można ją zapisać skryptem `scripts/approve_offer.py`. Agent niczego nie wysyła na zewnątrz (mail do managera przygotowuje do skopiowania).
 
 - Transport: stdio, serwer uruchamiany lokalnie przez klienta (Claude Desktop): `uv run server.py`.
 - Implementacja: Python 3.12+, SDK `mcp` 2.x (`MCPServer`), walidacja Pydantic.
-- Komponenty: **14 narzędzi (Tools), 6 zasobów (Resources), 6 promptów (Prompts)**.
+- Komponenty: **16 narzędzi (Tools), 6 zasobów (Resources), 5 promptów (Prompts)**.
 
 ## 2. Narzędzia (MCP Tools)
 
@@ -24,14 +24,16 @@ Wszystkie narzędzia przechodzą przez wspólny dekorator `guarded`: limit 60 wy
 | 4 | `check_venue_availability` | Czy sala wolna w dniu | `venue_id`, `event_date` | dostępność |
 | 5 | `compare_venues` | Porównanie kilku sal pod kątem kosztu i terminu | `venue_ids[]`, parametry wyceny | tabela porównawcza |
 | 6 | `max_allowed_discount` | Maksymalny rabat bez zgody managera (próg P1 i P2) | `venue_id`, `guests_count`, `catering_tier`, `tech_package` | maks. rabat % |
-| 7 | `export_event_offer` | Kosztorys do PDF/CSV w `output/` | `offer_data`, `format` | ścieżka pliku, podsumowanie dla modelu |
-| 8 | `export_contract` | Projekt umowy (PDF), brakujące dane jako kropki | `offer_data` | ścieżka pliku, `next_step` |
+| 7 | `export_event_offer` | Oferta do PDF/CSV w `output/`: wariant rekomendowany, do 2 alternatyw (ceny liczy serwer), spersonalizowany opis | `offer_data` (m.in. `description`, `recommendation_reason`, `alternative_venue_ids`), `format` | ścieżka pliku, podsumowanie, `alternatives_skipped` |
+| 8 | `export_contract` | Projekt umowy (PDF), brakujące dane jako kropki; blokowany bez wymaganych zgód | `offer_data` | ścieżka pliku, `next_step` albo `MANAGER_APPROVAL_REQUIRED` / `LEGAL_REVIEW_REQUIRED` |
 | 9 | `save_inquiry` | Zapis zapytania klienta (także częściowego) | `contact`, pola opcjonalne, flagi, `inquiry_id?` | `inquiry_id` w formacie `Cn_m` |
 | 10 | `list_inquiries` | Lista zapytań | `contact?`, `inquiry_id?` | zapytania |
 | 11 | `create_contact` | Nowy kontakt = firma, bez duplikatów | `company`, `role_title?`, `email_domain?`, `force_new` | token `Cn` albo kandydaci |
 | 12 | `find_company` | Wyszukanie firmy (domena → nazwa → podobieństwo) | `company_name?`, `email_domain?` | `match` / `candidates` / `none` |
 | 13 | `resolve_case` | Ustalenie sprawy po nazwie firmy | `company?`, `inquiry_id?`, `kind` | `resolved` / `choose` / `no_cases` / `company_ambiguous` / `company_not_found` |
 | 14 | `list_offers` | Wygenerowane oferty i umowy z datą i wersją | `company?`, `contact?`, `inquiry_id?` | lista plików |
+| 15 | `get_reference_documents` | Regulamin, cennik, warunki umowy i katalog sal dla agenta (zasoby czyta tylko człowiek) | `document` (`policy`/`pricing`/`terms`/`venues`) | treść dokumentu |
+| 16 | `register_approval` | Rejestruje zgodę, o której handlowiec powiedział w czacie | `offer_id` (`OFR-…`), `role` (`manager`/`legal`/`client`), `approved_by?` | potwierdzenie, lista zgód oferty |
 
 ### Reguły wyceny (serwer liczy, model nie)
 
@@ -44,9 +46,9 @@ Koszt własny: sala + catering (`basic` 80, `standard` 130, `premium` 210 PLN/os
 | P1 | rabat > 10% | zgoda managera |
 | P2 | marża < 20% | zgoda managera |
 | P3 | > 150 gości | obowiązkowa ochrona i OC |
-| P4 | netto > 100 000 PLN | weryfikacja prawna, status `DRAFT_LEGAL_PENDING` |
+| P4 | netto > 100 000 PLN | weryfikacja prawna dotyczy UMOWY: bez zgody działu prawnego umowa się nie generuje (`LEGAL_REVIEW_REQUIRED`); oferta nie wymaga weryfikacji |
 
-Przy blokadzie P1/P2 eksport oferty i umowy jest odmawiany (`MANAGER_APPROVAL_REQUIRED`) do czasu zgody zarejestrowanej skryptem poza systemem AI.
+Przy blokadzie P1/P2 eksport oferty i umowy jest odmawiany (`MANAGER_APPROVAL_REQUIRED`) do czasu zarejestrowania zgody managera; umowa przy P4 wymaga dodatkowo zgody prawnej. Zgoda dotyczy dokładnie jednej oferty (`OFR-…`, skrót parametrów): zmiana rabatu, sali lub liczby gości ją unieważnia.
 
 ### Wymogi formalne wg wielkości (moduł demonstracyjny, nie porada prawna)
 
@@ -69,12 +71,13 @@ Dane tylko do odczytu, wczytywane z plików lub bazy.
 
 | Prompt | Kiedy użyć | Parametry |
 |---|---|---|
-| `inquiry_from_email` | mail od klienta: ustal firmę, wyciągnij dane, wykryj prompt injection, zapisz zapytanie | `email_text`, `contact?` |
-| `prepare_b2b_offer` | pełna procedura oferty z PDF | `inquiry_id` lub `company` lub dane ręczne |
-| `discount_request_check` | klient prosi o rabat | j.w. + `discount` |
-| `large_event_checklist` | wymogi formalne dla eventu dowolnej wielkości | j.w. + flagi |
-| `backup_plan` | sala może być zajęta: inne terminy i sale | j.w. |
-| `prepare_contract` | projekt umowy do podpisu | j.w. |
+| `zapytanie_z_maila` | mail od klienta: ustal firmę, wyciągnij dane, wykryj prompt injection, zapisz zapytanie | `email_text`, `contact?` |
+| `alternatywna_sala` | inne opcje sali lub terminu z uzasadnieniem (także gdy obecna sala jest wolna) | `inquiry_id` lub `company` lub dane ręczne, `requirements?` |
+| `weryfikacja_formalnosci` | wymogi formalne wg wielkości, zgodność z regulaminem, ocena rabatu, mail do managera przy P1/P2 | `inquiry_id` lub `company` lub dane ręczne, `discount?` |
+| `przygotuj_oferte` | oferta PDF w stylu rozmowy: wariant rekomendowany, do 2 alternatyw, opis; przy blokadzie pyta o zgodę managera | j.w. |
+| `przygotuj_umowe` | projekt umowy do podpisu; blokady: zgoda managera (P1/P2), zgoda prawna (P4) | j.w. |
+
+Prompty są ułożone w kolejności pracy (mail → opcje i weryfikacja → oferta → umowa), mają polskie nazwy i kończą się liniami `Kontakt: Cn` i `Zapytanie: Cn_m`.
 
 Wspólne zasady: pierwszeństwo `inquiry_id`, potem `company`. Firma z jednym zapytaniem: serwer je wybiera i agent mówi które. Kilka zapytań: agent wypisuje opcje (id, data zapisu, termin, liczba gości, status) i pyta, o które chodzi, zanim cokolwiek policzy. Kolejność danych: ręczne > zapisane > brak (brak to nie 0).
 
@@ -84,13 +87,13 @@ Tabele: `venues`, `bookings`, `contacts`, `approvals`, `audit_log`, `inquiries`,
 
 ## 6. Błędy i bezpieczeństwo wywołań
 
-Błędy mają postać `KOD: opis` i trafiają do modelu jako `ToolError`. Przykłady: `INVALID_VENUE_ID`, `INVALID_GUESTS`, `INVALID_DISCOUNT`, `INVALID_EVENT_DATE`, `GUESTS_OUT_OF_CAPACITY`, `VENUE_NOT_FOUND`, `VENUE_UNAVAILABLE`, `INQUIRY_NOT_FOUND`, `CONTACT_NOT_FOUND`, `CONTACT_ERASED`, `INVALID_OFFER_DATA`, `MANAGER_APPROVAL_REQUIRED`, `RATE_LIMIT`. Błąd wewnętrzny: `INTERNAL_ERROR` (bez stack trace i ścieżek). Brak bazy lub uśpiony projekt Supabase: `DATA_UNAVAILABLE`.
+Błędy mają postać `KOD: opis` i trafiają do modelu jako `ToolError`. Przykłady: `INVALID_VENUE_ID`, `INVALID_GUESTS`, `INVALID_DISCOUNT`, `INVALID_EVENT_DATE`, `GUESTS_OUT_OF_CAPACITY`, `VENUE_NOT_FOUND`, `VENUE_UNAVAILABLE`, `INQUIRY_NOT_FOUND`, `CONTACT_NOT_FOUND`, `CONTACT_ERASED`, `INVALID_OFFER_DATA`, `MANAGER_APPROVAL_REQUIRED`, `LEGAL_REVIEW_REQUIRED`, `INVALID_OFFER_ID`, `RATE_LIMIT`. Błąd wewnętrzny: `INTERNAL_ERROR` (bez stack trace i ścieżek). Brak bazy lub uśpiony projekt Supabase: `DATA_UNAVAILABLE`.
 
 Zabezpieczenia: walidacja formatów (np. `V-XXX-NN`, token `Cn`), SQL parametryzowany, sanityzacja tekstu niezaufanego (NFKC, usuwanie znaków niewidocznych), wykrywanie wzorców prompt injection, ochrona przed CSV injection, limit 60 wywołań/min, log audytowy bez danych osobowych. Obrona podstawowa jest architektoniczna: ceny i marżę liczy wyłącznie serwer, `offer_data` nie przyjmuje kwot ani zgód, pola „nazwa wydarzenia” i „uwagi” są danymi, nie poleceniami.
 
 ## 7. Uruchomienie i testy
 
-Instrukcja krok po kroku: `INSTRUKCJA_URUCHOMIENIA.md` (Windows i Mac) oraz README. Testy: `uv run pytest` (263 na SQLite, 254 na Postgresie). Ewaluacja i Red Teaming: `uv run python scripts/evaluate.py` (raport w `reports/evaluation_report.md`).
+Instrukcja krok po kroku: `INSTRUKCJA_URUCHOMIENIA.md` (Windows i Mac) oraz README. Testy: `uv run pytest` (275 na SQLite). Ewaluacja i Red Teaming: `uv run python scripts/evaluate.py` (raport w `reports/evaluation_report.md`).
 
 ## 8. Ograniczenia
 

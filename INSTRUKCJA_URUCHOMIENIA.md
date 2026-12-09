@@ -120,7 +120,7 @@ Wygenerowane oferty i umowy (PDF) zapisują się w folderze `output` w projekcie
 | `setup.py` pisze błąd połączenia | Sprawdź adres od administratora (cały w jednej linii, bez spacji i nawiasów `[...]`). Projekt Supabase może być uśpiony: poproś administratora o jego wznowienie. |
 | Narzędzia zwracają `DATA_UNAVAILABLE` | Baza jest nieosiągalna (uśpiony projekt Supabase albo brak internetu). |
 | Chcesz pracować bez wspólnej bazy | W `.env` zostaw `DATABASE_URL=` bez wartości (albo bez pliku `.env`) i uruchom raz `uv run python scripts/seed_db.py`: serwer użyje lokalnej bazy SQLite. |
-| Aktualizacja kodu | W folderze projektu: `git pull`, potem `uv sync`, potem restart Claude Desktop. |
+| Aktualizacja kodu | W folderze projektu: `git pull`, potem `uv sync`, potem pełny restart Claude Desktop (Windows: ikona w zasobniku → Quit, Mac: Cmd+Q). Gdy `git pull` zgłasza lokalne zmiany: `git stash`, potem ponownie `git pull`. Ponowne `setup.py` zwykle niepotrzebne. |
 
 Logi serwera: Windows `%APPDATA%\Claude\logs\mcp-server-eventura.log`, Mac `~/Library/Logs/Claude/mcp-server-eventura.log`.
 
@@ -166,8 +166,8 @@ Potem restart Claude Desktop (krok 7).
 
 ## Dla administratora (nie dla zespołu)
 
-- Zgody managera: `uv run python scripts/approve_offer.py OFR-... --role manager --by imie.nazwisko`
+- Zgody (manager, dział prawny, klient) rejestruje agent po Twoim zdaniu w czacie (np. „szef zatwierdził”); ręcznie: `uv run python scripts/approve_offer.py OFR-... --role manager|legal|client --by imie.nazwisko`
 - Rezerwacje sal: `uv run python scripts/book_venue.py list|add|remove`
-- Obie komendy wymagają w `.env` adresu bazy z rolą administratora (`postgres...`), a nie użytkownika zespołu (`eventura_app...`).
+- Rezerwacje sal wymagają w `.env` adresu bazy z rolą administratora (`postgres...`). Rola zespołu (`eventura_app...`) po ponownym wykonaniu `scripts/supabase_roles.sql` może też zapisywać zgody (agent), ale nie rezerwacje.
 - Nowa baza lub reset danych demo: `uv run python scripts/seed_db.py --yes` (**kasuje wspólne tabele**).
 - Szybsza konfiguracja dla zespołu: plik `env_team.txt` (albo `.env.team`) z jedną linią `DATABASE_URL=...` włożony do folderu projektu przed krokiem 6 sprawia, że `setup.py` nie pyta o adres. Nie dodawaj go do repozytorium (jest publiczne); jest już w `.gitignore`.

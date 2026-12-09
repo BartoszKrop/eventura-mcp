@@ -28,7 +28,7 @@ Projekt zaliczeniowy „Budowa i wykorzystanie systemów AI” (224390).
    Skrypt sam: zapisze `.env` z adresem wspólnej bazy online (Supabase) z pliku `data/shared_db_url.txt`, doda serwer `eventura` do konfiguracji Claude Desktop (zachowa inne serwery) i sprawdzi połączenie. Na końcu wypisze `GOTOWE`. Gdy w pliku nie ma adresu bazy, skrypt utworzy lokalną bazę SQLite z danymi demo i też zadziała.
 4. Zamknij Claude Desktop całkiem (Windows: ikona w zasobniku → Quit, Mac: Cmd+Q) i uruchom ponownie. W nowym czacie wpisz: `Przygotuj ofertę dla Acme Software`. Serwer `eventura` jest pod „+” przy polu czatu (nie w „Plugins”). PDF-y trafiają do `output/`.
 
-Opcjonalnie sprawdź kod bez Claude Desktop: `uv run --group dev pytest` (oczekiwane `263 passed`) i `uv run python scripts/demo_client.py`.
+Opcjonalnie sprawdź kod bez Claude Desktop: `uv run --group dev pytest` (oczekiwane `275 passed`) i `uv run python scripts/demo_client.py`.
 
 ### Dostępy
 
@@ -37,11 +37,34 @@ Opcjonalnie sprawdź kod bez Claude Desktop: `uv run --group dev pytest` (oczeki
 | Wspólna baza online (Supabase) | adres z hasłem w `data/shared_db_url.txt` (rola administratora: pełne uprawnienia, także zgody managera; baza demo, usunięta po obronie) |
 | CRM (przeglądarka) | https://bartoszkrop.github.io/eventura-mcp/crm/, hasło `1234` |
 
-Zgoda managera (po odmowie eksportu przy rabacie > 10% lub marży < 20%) jest rejestrowana poza agentem, przez administratora:
+Zgody (manager przy rabacie > 10% lub marży < 20%, dział prawny przy umowie powyżej 100 000 PLN netto, klient) rejestruje agent, gdy napiszesz w czacie, że ktoś je wydał, np. „szef to zatwierdził” albo „prawnik ok”. Zgoda dotyczy dokładnie jednej oferty (`OFR-…`), więc zmiana rabatu, sali lub liczby gości ją unieważnia. Każdy wpis trafia do logu audytowego. Zgodę można też zapisać ręcznie:
 ```
 uv run python scripts/approve_offer.py OFR-XXXXXXXXXXXX --role manager --by imie.nazwisko
 ```
-(działa od razu, bo adres w `.env` to rola administratora).
+(role: `manager`, `legal`, `client`).
+
+## Aktualizacja do nowej wersji
+
+Jeśli masz już zainstalowaną starszą wersję, w folderze projektu (`eventura-mcp`) wykonaj:
+```
+git pull
+uv sync
+```
+Potem zamknij Claude Desktop całkiem (Windows: ikona w zasobniku → Quit, Mac: Cmd+Q) i uruchom ponownie. Ponowne `setup.py` nie jest potrzebne, chyba że zmieniał się adres bazy. Gdy `git pull` zgłosi lokalne zmiany w plikach, odłóż je poleceniem `git stash` i powtórz `git pull` (plik `.env` jest poza repozytorium, więc zostaje).
+
+## Prompty (w kolejności pracy)
+
+W Claude Desktop pod „+” przy polu czatu, w sekcji serwera `eventura`:
+
+| Prompt | Do czego |
+|---|---|
+| `zapytanie_z_maila` | mail od klienta: ustala firmę, wyciąga dane, zapisuje zapytanie |
+| `alternatywna_sala` | inne opcje sali lub terminu z uzasadnieniem (także gdy obecna sala jest wolna; opcjonalne pole `requirements`: czego szuka klient) |
+| `weryfikacja_formalnosci` | wymogi formalne, zgodność z regulaminem, ocena rabatu i gotowy mail do managera |
+| `przygotuj_oferte` | oferta PDF: wariant rekomendowany, do 2 alternatyw, spersonalizowany opis |
+| `przygotuj_umowe` | projekt umowy do podpisu (zablokowany do zgody managera i działu prawnego, gdy są wymagane) |
+
+Narzędzie `get_reference_documents` pozwala agentowi czytać regulamin, cennik, warunki umowy i katalog sal (zasoby `policy://…` są dla człowieka).
 
 Gdy projekt Supabase jest uśpiony, narzędzia zwracają `DATA_UNAVAILABLE`: wznów projekt w panelu Supabase.
 
@@ -66,7 +89,7 @@ server.py               serwer MCP (16 narzędzi, 6 zasobów, 5 promptów)
 eventura/               logika, baza (SQLite/Postgres), PDF/CSV, bezpieczeństwo
 data/                   pricing.json, policy_rules.json, policy.md, terms.md, golden_set.csv
 scripts/                seed_db, check_db, setup, approve_offer, book_venue, gdpr_requests, evaluate, demo_client
-tests/                  263 testy (logika, zbiór złoty, red teaming, protokół MCP, baza)
+tests/                  275 testów (logika, zbiór złoty, red teaming, protokół MCP, baza)
 docs/crm/               strona CRM i skrypty SQL
 docs/                   SPECYFIKACJA_MCP.md, ARCHITEKTURA_CHMUROWA.md, OPIS_ROZWIAZANIA.md
 requirements.txt        zależności (alternatywa dla uv: python -m venv .venv, pip install -r requirements.txt)
