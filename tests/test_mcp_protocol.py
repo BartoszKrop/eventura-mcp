@@ -473,3 +473,14 @@ def test_register_approval_unblocks_manager_and_legal_over_protocol():
     assert not m.is_error and not offer.is_error
     assert still.is_error and "LEGAL_REVIEW_REQUIRED" in _text(still)
     assert not lg.is_error and not contract.is_error
+
+
+def test_alternative_venue_prompt_always_offers_options():
+    async def calls(s):
+        p = await s.get_prompt("alternatywna_sala", {"venue_id": "V-WAW-01", "event_date": "2027-05-15", "guests_count": "100",
+                                                    "city": "Warszawa", "requirements": "klient chce czegos z klimatem"})
+        return p.messages[0].content.text
+
+    text = _run(_session_calls(calls))
+    assert "Nigdy nie odpowiadaj" in text and "klient chce czegos z klimatem" in text
+    assert "compare_venues" in text and "DLACZEGO" in text and "Kontakt:" in text

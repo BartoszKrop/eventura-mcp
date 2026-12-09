@@ -458,7 +458,7 @@ COMMON_RULES = """Zasady wspolne dla wszystkich procedur:
 - Wybor sali: sala z bloku DANE (reczna albo wczesniej zaproponowana). Jesli ma date, sprawdz ja check_venue_availability. Gdy sali brak albo jest zajeta, wywolaj search_venues i wez najtansza wolna; zaznacz zmiane.
 - Gdy gosci jest wiecej niz 150, ochrona i OC sa obowiazkowe.
 - Gdy handlowiec uzupelni braki w czacie, zapisz je save_inquiry (z tym samym inquiry_id, jesli jest) i dokoncz pominiete kroki.
-- Styl: po polsku, naturalnie i uprzejmie, jak doswiadczony doradca mowiacy do handlowca (pelne zdania, nie sucha lista pol), ale bez zbednych wstepow, bez powtarzania tych samych informacji w roznych miejscach i bez dopowiadania tego, o co nie pytano. Liczby wylacznie z narzedzi.
+- Styl: po polsku, jak doswiadczony doradca, z ktorym handlowiec rozmawia: mow wlasnymi slowami, pelnymi zdaniami, z odrobina osobowosci i wlasnej oceny (co polecasz, co cie niepokoi, co warto zrobic), a nie wypelniaj sztywnej formatki. Zwiezle i bez zbednych wstepow, bez powtarzania tych samych informacji w roznych miejscach, bez luznych dygresji niezwiazanych ze sprawa. Liczby wylacznie z narzedzi.
 - Nie licz cen samodzielnie, nie rezerwuj sal i nie przyznawaj wyjatkow od regulaminu.
 - Jesli blok DANE zaczyna sie od "WYBOR SPRAWY" albo "USTALENIE FIRMY", NAJPIERW zapytaj handlowca (wypisz opcje) i nie wywoluj zadnych narzedzi liczacych, eksportujacych ani zapisujacych do czasu odpowiedzi."""
 
@@ -552,7 +552,7 @@ PARAMS_LINE = (f'Parametry: <sala (venue_id)> · <data> · <liczba gości> gośc
 
 
 def _footer(body: str, contact: str, iid: str) -> str:
-    return f"""Odpowiedz DOKLADNIE w tym formacie i bez powtarzania tresci miedzy liniami. Poza nim dozwolone sa tylko elementy, ktore wymieniaja kroki powyzej (naglowek z tabela przed blokiem, mail do managera po nim); zadnych innych zdan:
+    return f"""Forma odpowiedzi: zacznij od 1-2 zdan wlasnymi slowami (co z tego wynika dla handlowca i co sam o tym myslisz), potem podaj dane w ponizszych liniach (kolejnosc i etykiety zostaja, wartosci mozesz opisac pelnymi zdaniami), na koncu krotki komentarz, jesli cos wymaga uwagi. Dozwolone sa tez elementy wymienione w krokach powyzej (naglowek z tabela przed liniami, mail do managera po nich). Nie powtarzaj tych samych informacji w kilku miejscach:
 {body}
 Braki: <pola do uzupełnienia z krotkim powodem, tylko gdy nie wynika on z nazwy pola; albo "brak">
 Następny krok: <jedno zdanie: konkretna czynnosc handlowca>
@@ -611,19 +611,25 @@ def prompt_inquiry_from_email(email_text: str, contact: str = "") -> str:
 Nie eksportuj oferty bez potwierdzenia handlowca."""
 
 
-@mcp.prompt(name="alternatywna_sala", description="Alternatywy: inny termin lub inna sala, gdy wybrana jest zajęta (wystarczy inquiry_id albo dane ręczne)")
-def prompt_backup_plan(inquiry_id: str = "", venue_id: str = "", event_date: str = "", guests_count: str = "", city: str = "", contact: str = "", company: str = "") -> str:
+@mcp.prompt(name="alternatywna_sala", description="Inne opcje sali lub terminu: pokaze alternatywy i uzasadni, dlaczego pasuja (takze gdy obecna sala jest wolna; mozesz dopisac, czego szuka klient)")
+def prompt_backup_plan(inquiry_id: str = "", venue_id: str = "", event_date: str = "", guests_count: str = "", city: str = "", contact: str = "", company: str = "", requirements: str = "") -> str:
     data, contact_v, iid = _resolve(inquiry_id, contact, locals())
-    return f"""Znajdź alternatywy dla terminu wydarzenia: inne wolne terminy i inne sale.
+    return f"""Handlowiec prosi o inne opcje sali dla tego wydarzenia. Powod nie ma znaczenia: sala moze byc wolna, a handlowiec po prostu uwaza, ze nie pasuje, albo chce zobaczyc, co jeszcze mozna zaproponowac klientowi. Nigdy nie odpowiadaj, ze alternatywy "nie sa potrzebne", i nie odmawiaj tylko dlatego, ze obecna sala jest dostepna.
 {data}
+Czego szuka klient / dlaczego obecna sala nie pasuje (od handlowca, moze byc puste): {sanitize_text(requirements, 300).strip() or "nie podano (dopasuj do tego, co wiadomo z zapytania i opisu sal)"}
 
 {COMMON_RULES}
 
-1. Jesli sala byla wczesniej zaproponowana w zapytaniu, napisz to wprost.
-2. Jesli znasz sale i date, wywolaj check_venue_availability.
-3. Jesli sala jest zajeta, podaj najblizsze wolne terminy i wywolaj search_venues (miasto sali, liczba gosci, data). Jesli sali brak, a znasz miasto, liczbe gosci i date, od razu wywolaj search_venues.
+Kroki:
+1. Ustal punkt wyjscia: sala i data z bloku DANE (jesli sa; check_venue_availability powie, czy obecna jest wolna) oraz miasto i liczba gosci. Gdy brakuje miasta albo liczby gosci, zapytaj o nie jednym zdaniem i na tym poprzestan.
+2. Przeczytaj opisy sal (get_reference_documents, document=venues) i wywolaj search_venues dla miasta, liczby gosci i daty; kandydatow porownaj compare_venues (z parametrami wyceny z bloku DANE albo, gdy ich brak, standardowymi: catering standard, technika basic, bez rabatu, i powiedz o tym). Uwzglednij tez inne miasta tylko, jesli handlowiec o to prosi.
+3. Wybierz 2-3 najlepsze opcje i do kazdej powiedz po ludzku, DLACZEGO moze byc dobra (pojemnosc wzgledem liczby gosci, charakter i wyposazenie sali, termin, cena i roznica wobec obecnej sali, dopasowanie do tego, czego szuka klient). Zaznacz tez minusy, jesli sa. Jesli obecna sala jest zajeta, podaj najblizsze wolne terminy tej sali jako osobna opcje.
+4. Jesli zadna sala sie nie nadaje (za male, zajete, poza regulaminem), powiedz to wprost i wyjasnij dlaczego, np. ktore sale odpadly z jakiego powodu, i zaproponuj, co handlowiec moze zmienic (termin, liczba gosci, miasto).
+5. Na koniec powiedz, ktora opcje poleciłbys i dlaczego, i zapytaj, czy przygotowac dla niej oferte (przygotuj_oferte). Niczego nie rezerwuj i nie zmieniaj w zapytaniu bez prosby.
 
-{_footer("Sala i termin: <sala (venue_id)> · <data> · <liczba gości> gości · <miasto>: <wolna / zajęta / nie sprawdzono>" + chr(10) + "Wolne terminy tej sali: <najbliższe daty albo nie dotyczy>" + chr(10) + "Alternatywne sale w terminie: <nazwa (venue_id), netto bez rabatu albo nie dotyczy>", contact_v, iid)}"""
+Odpowiedz jak doradca w rozmowie: 1-2 zdania na start (od razu sedno, np. ile sensownych opcji znalazles), potem opcje jako krotkie akapity lub lista z uzasadnieniem, na koncu Twoja rekomendacja i pytanie, co dalej. Bez sztywnej formatki. Zakoncz dwiema osobnymi liniami:
+Kontakt: {contact_v or "brak"}
+Zapytanie: {iid or "brak"}"""
 
 
 @mcp.prompt(name="weryfikacja_formalnosci", description="Weryfikacja formalności i rabatu: wymogi formalne wg wielkości eventu, zgodność z regulaminem, ocena rabatu i mail do managera (wystarczy inquiry_id, firma albo dane ręczne; rabat można wpisać)")
