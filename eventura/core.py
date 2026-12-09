@@ -820,7 +820,7 @@ def prepare_offer(offer_data: dict) -> dict:
         raise ToolInputError(
             "MANAGER_APPROVAL_REQUIRED",
             f"oferta {calc['offer_id']} jest zablokowana ({'; '.join(policy['reasons'])}). "
-            f"Zgode rejestruje manager poza systemem AI: python scripts/approve_offer.py {calc['offer_id']} --role manager --by <imie.nazwisko>",
+            f"Gdy handlowiec potwierdzi, ze manager zatwierdzil, zarejestruj to narzedziem register_approval (offer_id={calc['offer_id']}, role=manager) i ponow eksport.",
         )
     # weryfikacja prawna dotyczy UMOWY (prepare_contract), nie oferty: oferta dla klienta jest zawsze gotowa, gdy przejdzie blokady P1/P2
     legal_pending = policy["requires_legal_review"] and "legal" not in approvals
@@ -858,8 +858,8 @@ def prepare_contract(offer_data: dict) -> dict:
         raise ToolInputError(
             "LEGAL_REVIEW_REQUIRED",
             f"umowa do oferty {oid} wymaga weryfikacji przez dzial prawny (netto {prep['calc']['net_price']:,.2f} PLN > {limit:,} PLN), "
-            f"a zgody nie ma w systemie. Zgode rejestruje dzial prawny poza systemem AI: "
-            f"python scripts/approve_offer.py {oid} --role legal --by <imie.nazwisko>",
+            f"a zgody nie ma w systemie. Gdy handlowiec potwierdzi, ze dzial prawny zatwierdzil, zarejestruj to narzedziem "
+            f"register_approval (offer_id={oid}, role=legal) i ponow eksport.",
         )
     return prep
 

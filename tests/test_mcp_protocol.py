@@ -40,7 +40,7 @@ def test_server_exposes_required_components():
     tools, resources, templates, prompts = _run(_session_calls(calls))
     assert {"search_venues", "calculate_event_cost", "validate_event_policy", "export_event_offer"} <= tools   # min. 4 narzedzia
     assert {"check_venue_availability", "compare_venues", "max_allowed_discount"} <= tools
-    assert {"save_inquiry", "list_inquiries", "create_contact", "export_contract"} <= tools
+    assert {"save_inquiry", "list_inquiries", "create_contact", "export_contract", "register_approval"} <= tools
     assert {"policy://event", "pricing://current", "venues://catalog", "legal://terms", "contacts://directory"} <= resources
     assert "contacts://{contact_id}" in templates
     assert {"przygotuj_oferte", "weryfikacja_formalnosci"} <= prompts
@@ -450,3 +450,26 @@ def test_contract_over_legal_threshold_is_blocked_over_protocol():
 
     offer, contract = _run(_session_calls(calls))
     assert not offer.is_error and contract.is_error and "LEGAL_REVIEW_REQUIRED" in _text(contract)
+
+
+def test_register_approval_unblocks_manager_and_legal_over_protocol():
+    import re
+    big = {"venue_id": "V-WAW-03", "guests_count": 400, "catering_tier": "premium", "tech_package": "hybrid", "contact": "C1", "discount": 15}
+
+    async def calls(s):
+        blocked = await s.call_tool("export_event_offer", {"offer_data": big})
+        oid = re.search(r"OFR-[0-9A-F]{12}", _text(blocked)).group(0)
+        bad = await s.call_tool("register_approval", {"offer_id": "OFR-xyz", "role": "manager"})
+        m = await s.call_tool("register_approval", {"offer_id": oid, "role": "manager", "approved_by": "jan.kowalski"})
+        offer = await s.call_tool("export_event_offer", {"offer_data": big})
+        still = await s.call_tool("export_contract", {"offer_data": big})
+        lg = await s.call_tool("register_approval", {"offer_id": oid, "role": "legal"})
+        contract = await s.call_tool("export_contract", {"offer_data": big})
+        return blocked, bad, m, offer, still, lg, contract
+
+    blocked, bad, m, offer, still, lg, contract = _run(_session_calls(calls))
+    assert blocked.is_error and "register_approval" in _text(blocked)
+    assert bad.is_error and "INVALID_OFFER_ID" in _text(bad)
+    assert not m.is_error and not offer.is_error
+    assert still.is_error and "LEGAL_REVIEW_REQUIRED" in _text(still)
+    assert not lg.is_error and not contract.is_error

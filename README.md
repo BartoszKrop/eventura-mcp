@@ -62,7 +62,7 @@ Dane osobowe osób kontaktowych są tylko w tabeli `contact_persons` dostępnej 
 ## Struktura repozytorium
 
 ```
-server.py               serwer MCP (15 narzędzi, 6 zasobów, 6 promptów)
+server.py               serwer MCP (16 narzędzi, 6 zasobów, 5 promptów)
 eventura/               logika, baza (SQLite/Postgres), PDF/CSV, bezpieczeństwo
 data/                   pricing.json, policy_rules.json, policy.md, terms.md, golden_set.csv
 scripts/                seed_db, check_db, setup, approve_offer, book_venue, gdpr_requests, evaluate, demo_client

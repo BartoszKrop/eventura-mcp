@@ -69,7 +69,7 @@ def test_offer_never_needs_legal_review_but_contract_is_blocked_until_approved()
     assert "WERSJA ROBOCZA" not in text and "dział prawny" not in text
     with pytest.raises(ToolInputError) as e:                          # umowa: blokada
         core.prepare_contract(big)
-    assert e.value.code == "LEGAL_REVIEW_REQUIRED" and "--role legal" in str(e.value)
+    assert e.value.code == "LEGAL_REVIEW_REQUIRED" and "register_approval" in str(e.value)
     db.record_approval(prep["calc"]["offer_id"], "legal", "dzial.prawny")
     contract = core.prepare_contract(big)
     assert contract["legal_pending"] is False
