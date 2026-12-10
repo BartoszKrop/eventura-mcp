@@ -193,10 +193,15 @@ def _digits9(value: str | None) -> str:
 
 
 def _register_pending(email: str | None, phone: str | None) -> int:
-    """Zwraca numer osoby oczekujacej; ten sam e-mail albo telefon (ponowne wklejenie maila) daje ten sam numer."""
+    """Zwraca numer osoby oczekujacej; ten sam e-mail albo telefon (ponowne wklejenie maila) daje ten sam numer.
+    Osoba juz podpieta pod firme jest pomijana: gdy mail z jej danymi dociera tu ponownie, to znaczy, ze osoby nie ma
+    juz w bazie (np. po zerowaniu bazy albo usunieciu w CRM), wiec ma powstac nowy wpis oczekujacy, a nie stary token
+    przypisany do nieistniejacej firmy."""
     global _pending_seq
     with _pending_lock:
         for n, p in _pending_persons.items():
+            if p["person_id"] is not None:
+                continue
             same_mail = email and p["email"] and p["email"].lower() == email.lower()
             same_phone = len(_digits9(phone)) == 9 and _digits9(p["phone"]) == _digits9(phone)
             if same_mail or same_phone:

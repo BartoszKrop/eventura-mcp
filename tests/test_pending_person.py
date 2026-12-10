@@ -118,3 +118,23 @@ def test_pdf_uses_person_details_and_prefers_named_person():
     db.create_person(_cid(tok), "Jan", "Nazwany", "606 000 111", "jan@pdf-firma.example")
     text2 = "\n".join(p.extract_text() for p in pypdf.PdfReader(documents.write_pdf(core.prepare_offer(offer))["path"]).pages)
     assert "Jan Nazwany" in text2 and "jan@pdf-firma.example" in text2
+
+
+def test_same_mail_after_database_wipe_gets_fresh_pending_person():
+    """Po zerowaniu bazy (bez restartu serwera) ten sam mail nie moze dostac starego tokenu przypisanego do usunietej firmy."""
+    from contextlib import closing
+    mail = "Prosze o oferte. Ola Test, ola@po-resecie.example, tel. +48 605 777 888"
+    tok1 = core.pseudonymize_mail(mail, []).split("tel. ")[1].strip()
+    first = core.create_contact("Przed Resetem Test", force_new=True, person=tok1)
+    assert first["person"]["linked"] and not first["person"].get("empty")
+    with closing(db._rw()) as con:                                   # jak reset_numbering.py --wipe-companies
+        for t in ("approvals", "offers", "inquiries", "contact_persons", "contacts"):
+            con.execute(f"DELETE FROM {t}")
+        con.commit()
+    out = core.pseudonymize_mail(mail, [])
+    tok2 = out.split("tel. ")[1].strip()
+    assert tok2.startswith("COT") and tok2 != tok1
+    second = core.create_contact("Po Resecie Test", force_new=True, person=tok2)
+    cid = core.parse_contact_token(second["contact_token"])
+    assert any(p["personal_email"] == "ola@po-resecie.example" for p in db.list_persons(cid))
+
