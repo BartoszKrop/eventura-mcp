@@ -167,7 +167,7 @@ def test_list_inquiries_filters_by_inquiry_id():
 
 def test_prepare_b2b_offer_prompt_accepts_inquiry_id():
     async def calls(s):
-        return await s.get_prompt("przygotuj_oferte", {"kontakt": "C1", "id_zapytania": "C1_5"})
+        return await s.get_prompt("przygotuj_oferte", {"id_firmy": "C1", "id_zapytania": "C1_5"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "C1_5" in text and "list_inquiries" in text
@@ -199,7 +199,7 @@ def test_create_contact_does_not_duplicate_similar_company_over_protocol():
 
 def test_inquiry_from_email_prompt_uses_given_contact():
     async def calls(s):
-        return await s.get_prompt("zapytanie_z_maila", {"mail": "Dzien dobry, prosimy o wycene na 50 osob w Krakowie.", "kontakt": "C7"})
+        return await s.get_prompt("zapytanie_z_maila", {"mail": "Dzien dobry, prosimy o wycene na 50 osob w Krakowie.", "id_firmy": "C7"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "C7" in text and "save_inquiry" in text
@@ -218,7 +218,7 @@ def test_discount_request_check_prompt_accepts_inquiry_id():
         return await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "C1_5", "rabat": "15"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
-    assert "C1_5" in text and "list_inquiries" in text and "Kontakt: C1" in text
+    assert "C1_5" in text and "list_inquiries" in text and "Firma: C1" in text
 
 
 def test_large_event_checklist_prompt_accepts_inquiry_id():
@@ -226,7 +226,7 @@ def test_large_event_checklist_prompt_accepts_inquiry_id():
         return await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "C2_1"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
-    assert "C2_1" in text and "list_inquiries" in text and "Kontakt: C2" in text
+    assert "C2_1" in text and "list_inquiries" in text and "Firma: C2" in text
 
 
 def test_backup_plan_from_inquiry_id():
@@ -241,7 +241,7 @@ def test_backup_plan_from_inquiry_id():
     row = json.loads(_text(listed))["inquiries"][0]
     assert row["suggested_venue_id"] == "V-WAW-01" and row["suggested_venue_name"]
     text = prompt.messages[0].content.text
-    assert "inquiry_id=C42_1" in text and "Kontakt: C42" in text
+    assert "inquiry_id=C42_1" in text and "Firma: C42" in text
 
 
 def test_old_inquiry_table_is_migrated():
@@ -271,7 +271,7 @@ def test_inquiry_id_alone_fills_all_prompts_and_missing_is_not_zero():
         assert "[city]: Gdańsk (z zapytania)" in text and "[guests_count]: 220 (z zapytania)" in text
         assert "[discount]: (brak – do uzupełnienia)" in text
         assert "[tech_package]: (brak – do uzupełnienia)" in text
-        assert "Kontakt: C42" in text and "Zapytanie: C42_1" in text
+        assert "Firma: C42" in text and "Zapytanie: C42_1" in text
 
 
 def test_saved_discount_is_used_and_old_table_allows_missing():
@@ -434,7 +434,7 @@ def test_prompts_render_cleanly_and_offer_differs_from_verification():
     offer, check = t["przygotuj_oferte"], t["weryfikacja_formalnosci"]
     assert "WARIANT REKOMENDOWANY" in offer and "Alternatywy:" in offer and "export_event_offer" in offer
     assert "Tabela wystepuje" not in offer and "Zgodnosc z regulaminem" not in offer and "dotyczy UMOWY" in offer   # oferta to rozmowa, nie tabela P1-P4
-    assert "Kontakt: C1\nZapytanie: C1_5" in check and "Kontakt: C1\nZapytanie: C1_5" in offer
+    assert "Firma: C1\nZapytanie: C1_5" in check and "Firma: C1\nZapytanie: C1_5" in offer
     assert "export_event_offer" not in check and "Klasa wielkości" in check and "Klasa wielkości" not in offer
     assert "GOTOWY DO WYSLANIA mail" in check and "GOTOWY DO WYSLANIA mail" not in offer
 
@@ -483,7 +483,7 @@ def test_alternative_venue_prompt_always_offers_options():
 
     text = _run(_session_calls(calls))
     assert "Nigdy nie odpowiadaj" in text and "klient chce czegos z klimatem" in text
-    assert "compare_venues" in text and "DLACZEGO" in text and "Kontakt:" in text
+    assert "compare_venues" in text and "DLACZEGO" in text and "Firma:" in text
 
 
 def test_prompt_arguments_are_polish_with_descriptions_and_polish_values():

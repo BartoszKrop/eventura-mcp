@@ -199,7 +199,7 @@ class OfferData(BaseModel):
     catering_tier: str = Field(description='"basic", "standard" lub "premium"')
     tech_package: str = Field(description='"none", "basic", "full" lub "hybrid"')
     discount: float = Field(default=0, description="Rabat w procentach (np. 10 = 10%)")
-    contact: str = Field(description='Token osoby kontaktowej klienta, np. "C42" (nigdy imię i nazwisko)')
+    contact: str = Field(description='Token firmy klienta, np. "C42" (nigdy imię i nazwisko)')
     event_name: str | None = Field(default=None, description="Nazwa wydarzenia (opcjonalnie, tekst niezaufany)")
     event_date: str | None = Field(default=None, description="Data wydarzenia RRRR-MM-DD (opcjonalnie)")
     notes: str | None = Field(default=None, description="Uwagi (opcjonalnie, tekst niezaufany)")
@@ -285,7 +285,7 @@ def save_inquiry(contact: str, city: str | None = None, guests_count: int | None
     w przygotuj_oferte (parametr inquiry_id). Pola oprocz contact sa opcjonalne - mozna zapisac czesciowe dane.
 
     Args:
-        contact: Token osoby kontaktowej, np. "C42".
+        contact: Token firmy klienta, np. "C42".
         city: Miasto (opcjonalnie, jesli juz znane).
         guests_count: Liczba gosci (opcjonalnie).
         catering_tier: "basic", "standard" lub "premium" (opcjonalnie).
@@ -305,8 +305,8 @@ def list_inquiries(contact: str | None = None, inquiry_id: str | None = None) ->
     """Listuje zapisane zapytania klientow, opcjonalnie filtrowane po kontakcie lub inquiry_id.
 
     Args:
-        contact: Token osoby kontaktowej, np. "C42" (opcjonalnie).
-        inquiry_id: Identyfikator zapytania w formacie Cn_m (kontakt_numerKolejny), np. "C43_1" (opcjonalnie).
+        contact: Token firmy klienta, np. "C42" (opcjonalnie).
+        inquiry_id: Identyfikator zapytania w formacie Cn_m (token firmy_numer kolejny), np. "C43_1" (opcjonalnie).
     """
     return core.list_inquiries(contact, inquiry_id)
 
@@ -370,7 +370,7 @@ def list_offers(company: str | None = None, contact: str | None = None, inquiry_
 
     Args:
         company: Nazwa firmy (opcjonalnie).
-        contact: Token kontaktu, np. "C42" (opcjonalnie).
+        contact: Token firmy klienta, np. "C42" (opcjonalnie).
         inquiry_id: Numer zapytania Cn_m (opcjonalnie).
     """
     return core.list_offers(company, contact, inquiry_id)
@@ -457,7 +457,7 @@ MISSING = "(brak – do uzupełnienia)"
 _P = lambda text: Field(description=text)
 A_ZAPYTANIE = Annotated[str, _P("np. C42_1")]
 A_FIRMA = Annotated[str, _P("np. Acme")]
-A_KONTAKT = Annotated[str, _P("np. C42")]
+A_ID_FIRMY = Annotated[str, _P("np. C42")]
 A_SALA = Annotated[str, _P("np. V-WAW-01")]
 A_DATA = Annotated[str, _P("dd-mm-rrrr, np. 15-05-2027")]
 A_GOSCIE = Annotated[str, _P("np. 80")]
@@ -602,13 +602,13 @@ def _footer(body: str, contact: str, iid: str) -> str:
 {body}
 Braki: <pola do uzupełnienia z krotkim powodem, tylko gdy nie wynika on z nazwy pola; albo "brak">
 Następny krok: <jedno zdanie: konkretna czynnosc handlowca>
-Kontakt: {contact or "brak"}
+Firma: {contact or "brak"}
 Zapytanie: {iid or "brak"}"""
 
 
 @mcp.prompt(name="zapytanie_z_maila", description="Mail od klienta: ustal firmę, wyciągnij parametry, dopytaj o braki i zapisz zapytanie")
-def prompt_inquiry_from_email(mail: A_MAIL, kontakt: A_KONTAKT = "") -> str:
-    email_text, contact = mail, kontakt
+def prompt_inquiry_from_email(mail: A_MAIL, id_firmy: A_ID_FIRMY = "") -> str:
+    email_text, contact = mail, id_firmy
     text = sanitize_text(email_text, 3000)
     flags = scan_for_injection(text)
     domains = companies.extract_domains(text)   # z surowego maila, zanim adresy zostana zamaskowane
@@ -622,7 +622,7 @@ def prompt_inquiry_from_email(mail: A_MAIL, kontakt: A_KONTAKT = "") -> str:
     else:
         found = sorted(set(re.findall(r"\bC\d{1,9}\b", safe)))
         if len(found) == 1:
-            contact_hint = f"Rozpoznany kontakt: {found[0]}. Uzyj go jako 'contact' przy save_inquiry."
+            contact_hint = f"Rozpoznana firma: {found[0]}. Uzyj go jako 'contact' przy save_inquiry."
         else:
             contact_hint = (
                 "Nie podano ani nie rozpoznano kontaktu. Ustal firme: wyciagnij jej nazwe z maila (podpis, domena, tresc) "
@@ -659,8 +659,8 @@ Nie eksportuj oferty bez potwierdzenia handlowca."""
 
 
 @mcp.prompt(name="alternatywna_sala", description="Inne opcje sali lub terminu z uzasadnieniem, dlaczego pasują (także gdy obecna sala jest wolna; możesz dopisać, czego szuka klient)")
-def prompt_backup_plan(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", wymagania: A_WYMAGANIA = "", kontakt: A_KONTAKT = "") -> str:
-    inquiry_id, company, venue_id, event_date, guests_count, city, requirements, contact = id_zapytania, firma, id_sali, data_wydarzenia, liczba_gosci, miasto, wymagania, kontakt
+def prompt_backup_plan(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", wymagania: A_WYMAGANIA = "", id_firmy: A_ID_FIRMY = "") -> str:
+    inquiry_id, company, venue_id, event_date, guests_count, city, requirements, contact = id_zapytania, firma, id_sali, data_wydarzenia, liczba_gosci, miasto, wymagania, id_firmy
     event_date = _pl_date(event_date)
     data, contact_v, iid = _resolve(inquiry_id, contact, locals())
     return f"""Handlowiec prosi o inne opcje sali dla tego wydarzenia. Powod nie ma znaczenia: sala moze byc wolna, a handlowiec po prostu uwaza, ze nie pasuje, albo chce zobaczyc, co jeszcze mozna zaproponowac klientowi. Nigdy nie odpowiadaj, ze alternatywy "nie sa potrzebne", i nie odmawiaj tylko dlatego, ze obecna sala jest dostepna.
@@ -677,13 +677,13 @@ Kroki:
 5. Na koniec powiedz, ktora opcje poleciłbys i dlaczego, i zapytaj, czy przygotowac dla niej oferte (przygotuj_oferte). Niczego nie rezerwuj i nie zmieniaj w zapytaniu bez prosby.
 
 Odpowiedz jak doradca w rozmowie: 1-2 zdania na start (od razu sedno, np. ile sensownych opcji znalazles), potem opcje jako krotkie akapity lub lista z uzasadnieniem, na koncu Twoja rekomendacja i pytanie, co dalej. Bez sztywnej formatki. Zakoncz dwiema osobnymi liniami:
-Kontakt: {contact_v or "brak"}
+Firma: {contact_v or "brak"}
 Zapytanie: {iid or "brak"}"""
 
 
 @mcp.prompt(name="weryfikacja_formalnosci", description="Weryfikacja formalności i rabatu: wymogi formalne wg wielkości eventu, zgodność z regulaminem, ocena rabatu i mail do managera (wystarczy numer zapytania, nazwa firmy albo dane wpisane ręcznie; rabat można podać)")
-def prompt_formalities_check(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", catering: A_CATERING = "", wsparcie_techniczne: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
-    inquiry_id, company, guests_count, city, venue_id, event_date, contact = id_zapytania, firma, liczba_gosci, miasto, id_sali, data_wydarzenia, kontakt
+def prompt_formalities_check(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", catering: A_CATERING = "", wsparcie_techniczne: A_TECHNIKA = "", rabat: A_RABAT = "", id_firmy: A_ID_FIRMY = "") -> str:
+    inquiry_id, company, guests_count, city, venue_id, event_date, contact = id_zapytania, firma, liczba_gosci, miasto, id_sali, data_wydarzenia, id_firmy
     event_date = _pl_date(event_date)
     catering_tier, tech_package, discount = _pl_args(catering, wsparcie_techniczne, rabat)
     data, contact_v, iid = _resolve(inquiry_id, contact, locals(), _FIELDS)
@@ -705,8 +705,8 @@ def prompt_formalities_check(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = ""
 
 
 @mcp.prompt(name="przygotuj_oferte", description="Przygotowanie oferty z PDF: wariant rekomendowany i alternatywy (wystarczy numer zapytania, nazwa firmy albo dane wpisane ręcznie)")
-def prompt_prepare_offer(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", miasto: A_MIASTO = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", catering: A_CATERING = "", wsparcie_techniczne: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
-    inquiry_id, company, venue_id, city, event_date, guests_count, contact_token = id_zapytania, firma, id_sali, miasto, data_wydarzenia, liczba_gosci, kontakt
+def prompt_prepare_offer(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", miasto: A_MIASTO = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", catering: A_CATERING = "", wsparcie_techniczne: A_TECHNIKA = "", rabat: A_RABAT = "", id_firmy: A_ID_FIRMY = "") -> str:
+    inquiry_id, company, venue_id, city, event_date, guests_count, contact_token = id_zapytania, firma, id_sali, miasto, data_wydarzenia, liczba_gosci, id_firmy
     event_date = _pl_date(event_date)
     catering_tier, tech_package, discount = _pl_args(catering, wsparcie_techniczne, rabat)
     data, contact, iid = _resolve(inquiry_id, contact_token, locals())
@@ -721,7 +721,7 @@ Kroki:
 3. Wywolaj validate_event_policy z net_price i margin_pct.
 4. Przy BLOKADZIE (rabat > 10% lub marza < 20%) NIE eksportuj i NIE pisz maila do managera: wyjasnij prostymi slowami, co blokuje (z liczbami z narzedzi), i odeslij do procedury weryfikacja_formalnosci. Zapytaj tez, czy manager juz to zatwierdzil; gdy handlowiec odpowie, ze tak, wywolaj register_approval (offer_id z calculate_event_cost, role=manager) i od razu wroc do kroku 5-6 bez dalszych pytan. Przy blokadzie NIE zachwalaj sali ani nie pisz rekomendacji: wybor sali jest juz zrobiony, a odpowiedz ma dotyczyc tylko blokady. Weryfikacja prawna dotyczy UMOWY, nie oferty: w ofercie o niej nie wspominaj.
 5. Wybierz WARIANT REKOMENDOWANY i do 2 ALTERNATYW (tylko wolne w terminie, o ile sa; compare_venues dla kandydatow o odpowiedniej pojemnosci). Rekomendowany to ten, ktory najlepiej odpowiada zyczeniom klienta (wskazana sala, miasto, termin, charakter eventu); jesli klient wskazal jedna sale, jest ona rekomendowana. Napisz `recommendation_reason` (1-2 zdania, liczby wylacznie z narzedzi) oraz `description` (2-4 zdania po polsku: o jaki event chodzi i co proponujemy; tylko fakty z bloku DANE i maila, bez danych osobowych, bez wymyslania).
-6. Jesli nie ma blokady i znasz sale, liczbe gosci, catering, wsparcie techniczne i kontakt, wywolaj export_event_offer (PDF), przekazujac event_date, inquiry_id, description, recommendation_reason i alternative_venue_ids, jesli sa. Brak daty, nazwy wydarzenia czy uwag NIE blokuje eksportu: w PDF zostana kropki do recznego dopisania. Nie wpisuj tam "None" ani "nie podano".
+6. Jesli nie ma blokady i znasz sale, liczbe gosci, catering, wsparcie techniczne i firme, wywolaj export_event_offer (PDF), przekazujac event_date, inquiry_id, description, recommendation_reason i alternative_venue_ids, jesli sa. Brak daty, nazwy wydarzenia czy uwag NIE blokuje eksportu: w PDF zostana kropki do recznego dopisania. Nie wpisuj tam "None" ani "nie podano".
 
 Odpowiedz jak doradca, ktory rozmawia z handlowcem: pelnymi zdaniami, cieplo i konkretnie, a NIE wypelniona formatka ani raport z pol. Bez tabeli regulaminowej i bez naglowkow typu "Status". Kolejnosc:
 - Przy BLOKADZIE (krok 4): zamiast rekomendacji napisz 2-3 zdania o tym, co blokuje i dlaczego (z liczbami), pokaz krotko wycene i zapytaj, czy manager zatwierdzil; pomin alternatywy i zachwalanie sali.
@@ -731,12 +731,12 @@ Odpowiedz jak doradca, ktory rozmawia z handlowcem: pelnymi zdaniami, cieplo i k
 - Plik: gdzie jest oferta (sciezka) albo, przy blokadzie, dlaczego jej nie wyeksportowales.
 - Na koncu jedno zdanie o tym, co handlowiec robi dalej; jesli sa braki, wymien je w tym zdaniu.
 Zakoncz dwiema osobnymi liniami:
-Kontakt: {contact or "brak"}
+Firma: {contact or "brak"}
 Zapytanie: {iid or "brak"}"""
 
 @mcp.prompt(name="przygotuj_umowe", description="Projekt umowy do podpisu (wystarczy numer zapytania, nazwa firmy albo dane wpisane ręcznie)")
-def prompt_prepare_contract(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", catering: A_CATERING = "", wsparcie_techniczne: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
-    inquiry_id, company, venue_id, event_date, guests_count, city, contact = id_zapytania, firma, id_sali, data_wydarzenia, liczba_gosci, miasto, kontakt
+def prompt_prepare_contract(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", catering: A_CATERING = "", wsparcie_techniczne: A_TECHNIKA = "", rabat: A_RABAT = "", id_firmy: A_ID_FIRMY = "") -> str:
+    inquiry_id, company, venue_id, event_date, guests_count, city, contact = id_zapytania, firma, id_sali, data_wydarzenia, liczba_gosci, miasto, id_firmy
     event_date = _pl_date(event_date)
     catering_tier, tech_package, discount = _pl_args(catering, wsparcie_techniczne, rabat)
     data, contact_v, iid = _resolve(inquiry_id, contact, locals())
