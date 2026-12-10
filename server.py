@@ -447,7 +447,7 @@ _FIELDS = [
     ("event_date", "Data", "event_date"),
     ("guests_count", "Liczba gości", "guests_count"),
     ("catering_tier", "Catering", "catering_tier"),
-    ("tech_package", "Technika", "tech_package"),
+    ("tech_package", "Wsparcie techniczne", "tech_package"),
     ("discount", "Rabat (%)", "discount"),
 ]
 _FLAG_FIELDS = []  # outdoor/sells_alcohol/music usuniete z interfejsu AI
@@ -459,20 +459,20 @@ A_ZAPYTANIE = Annotated[str, _P("Numer zapytania, np. C42_1 (zamiast niego może
 A_FIRMA = Annotated[str, _P("Nazwa firmy klienta, np. Acme (serwer sam znajdzie jej zapytanie; gdy jest kilka, zapyta, o które chodzi)")]
 A_KONTAKT = Annotated[str, _P("Oznaczenie klienta, np. C42 (zwykle niepotrzebne, wynika z numeru zapytania)")]
 A_SALA = Annotated[str, _P("Numer sali, np. V-WAW-01 (puste: agent dobierze salę)")]
-A_DATA = Annotated[str, _P("Data wydarzenia w formacie RRRR-MM-DD, np. 2027-05-15")]
+A_DATA = Annotated[str, _P("Data wydarzenia w formacie dd-MM-rrrr, np. 15-05-2027")]
 A_GOSCIE = Annotated[str, _P("Liczba gości, np. 80")]
 A_MIASTO = Annotated[str, _P("Miasto wydarzenia, np. Kraków")]
 A_CATERING = Annotated[str, _P("Catering: podstawowy, standardowy albo premium")]
-A_TECHNIKA = Annotated[str, _P("Technika: brak, podstawowa, pełna albo hybrydowa")]
+A_TECHNIKA = Annotated[str, _P("Wsparcie techniczne: brak, podstawowe, pełne albo hybrydowe")]
 A_RABAT = Annotated[str, _P("Rabat w procentach, np. 10 (puste: bez rabatu)")]
 A_MAIL = Annotated[str, _P("Treść maila od klienta (wklej całość)")]
 A_WYMAGANIA = Annotated[str, _P("Czego szuka klient albo dlaczego obecna sala nie pasuje (opcjonalnie)")]
 
 _TIERS = {"podstawowy": "basic", "podstawowa": "basic", "basic": "basic", "standardowy": "standard", "standardowa": "standard",
           "standard": "standard", "premium": "premium"}
-_TECH = {"brak": "none", "bez": "none", "none": "none", "podstawowa": "basic", "podstawowy": "basic", "basic": "basic",
-         "pelna": "full", "pełna": "full", "pelny": "full", "pełny": "full", "full": "full",
-         "hybrydowa": "hybrid", "hybrydowy": "hybrid", "hybrid": "hybrid"}
+_TECH = {"brak": "none", "bez": "none", "none": "none", "podstawowa": "basic", "podstawowy": "basic", "podstawowe": "basic", "basic": "basic",
+         "pelne": "full", "pełne": "full", "pelna": "full", "pełna": "full", "pelny": "full", "pełny": "full", "full": "full",
+         "hybrydowa": "hybrid", "hybrydowy": "hybrid", "hybrydowe": "hybrid", "hybrid": "hybrid"}
 
 
 def _pl_choice(value: str, table: dict) -> str:
@@ -481,14 +481,20 @@ def _pl_choice(value: str, table: dict) -> str:
     return table.get(v.lower(), v)
 
 
+def _pl_date(value: str) -> str:
+    """dd-MM-rrrr (tez dd.MM.rrrr i dd/MM/rrrr) -> RRRR-MM-DD, format uzywany przez narzedzia; inne wartosci bez zmian."""
+    m = re.fullmatch(r"\s*(\d{1,2})[-./](\d{1,2})[-./](\d{4})\s*", value or "")
+    return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}" if m else (value or "").strip()
+
+
 def _pl_discount(value: str) -> str:
     """'15 %' / '12,5' -> '15' / '12.5'."""
     v = (value or "").strip().replace("%", "").replace(",", ".").strip()
     return v
 
 
-def _pl_args(catering: str, technika: str, rabat: str) -> tuple[str, str, str]:
-    return _pl_choice(catering, _TIERS), _pl_choice(technika, _TECH), _pl_discount(rabat)
+def _pl_args(catering: str, wsparcie_techniczne: str, rabat: str) -> tuple[str, str, str]:
+    return _pl_choice(catering, _TIERS), _pl_choice(wsparcie_techniczne, _TECH), _pl_discount(rabat)
 
 
 COMMON_RULES = """Zasady wspolne dla wszystkich procedur:
@@ -497,7 +503,8 @@ COMMON_RULES = """Zasady wspolne dla wszystkich procedur:
 - Gdy gosci jest wiecej niz 150, ochrona i OC sa obowiazkowe.
 - Gdy handlowiec uzupelni braki w czacie, zapisz je save_inquiry (z tym samym inquiry_id, jesli jest) i dokoncz pominiete kroki.
 - Styl: po polsku, jak doswiadczony doradca, z ktorym handlowiec rozmawia: mow wlasnymi slowami, pelnymi zdaniami, z odrobina osobowosci i wlasnej oceny (co polecasz, co cie niepokoi, co warto zrobic), a nie wypelniaj sztywnej formatki. Zwiezle i bez zbednych wstepow, bez powtarzania tych samych informacji w roznych miejscach, bez luznych dygresji niezwiazanych ze sprawa. Liczby wylacznie z narzedzi.
-- W odpowiedziach pisz po polsku, poprawnie i naturalnie, z polskimi znakami: catering podstawowy / standardowy / premium, technika: brak / podstawowa / pełna / hybrydowa, zgoda managera, dział prawny. Angielskich kodów (basic, standard, full, hybrid, venue_id itp.) używaj tylko w wywołaniach narzędzi, nigdy w tekście dla handlowca.
+- Daty w tekście dla handlowca pisz po polsku jako dd-MM-rrrr (np. 15-05-2027); w wywołaniach narzędzi używaj formatu RRRR-MM-DD.
+- W odpowiedziach pisz po polsku, poprawnie i naturalnie, z polskimi znakami: catering podstawowy / standardowy / premium, wsparcie techniczne: brak / podstawowe / pełne / hybrydowe, zgoda managera, dział prawny. Angielskich kodów (basic, standard, full, hybrid, venue_id itp.) używaj tylko w wywołaniach narzędzi, nigdy w tekście dla handlowca.
 - Nie licz cen samodzielnie, nie rezerwuj sal i nie przyznawaj wyjątków od regulaminu.
 - Jesli blok DANE zaczyna sie od "WYBOR SPRAWY" albo "USTALENIE FIRMY", NAJPIERW zapytaj handlowca (wypisz opcje) i nie wywoluj zadnych narzedzi liczacych, eksportujacych ani zapisujacych do czasu odpowiedzi."""
 
@@ -512,7 +519,7 @@ Kolumna Skutek: maks. 8 slow, konkret (np. "BLOKADA: zgoda managera", "ochrona i
 MANAGER_MAIL = """Gdy wniosek przekracza progi (P1 lub P2), NIE pisz notatki, tylko przygotuj GOTOWY DO WYSLANIA mail do managera (nie wysylasz go sam, handlowiec kopiuje i wysyla). Format:
 **Do:** manager
 **Temat:** Prośba o zgodę na rabat <X>% – <firma> (<Cn_m>)
-Tresc po polsku, grzecznie i zwiezle, bez szablonowych nawiasow typu [wstaw]: powitanie; 1 zdanie, o co prosimy; lista: klient (nazwa firmy i token Cn, bez danych osobowych), zapytanie Cn_m, sala, data, liczba gosci, catering, technika; liczby z narzedzi: cena netto bez rabatu, wnioskowany rabat i cena netto po nim, marza po rabacie, ktora regula jest przekroczona (P1/P2) i o ile; maksymalny rabat bez zgody (max_allowed_discount) z cena i marza; proponowany rabat alternatywny z uzasadnieniem; numer oferty OFR-... (z calculate_event_cost) do rejestracji zgody; prosba o decyzje (zgoda / odmowa / kontrpropozycja) do okreslonego terminu, jesli handlowiec go podal, w przeciwnym razie "możliwie szybko"; zamkniecie. Podpis: "Z poważaniem" i imie handlowca, jesli je znasz, inaczej samo "Z poważaniem".
+Tresc po polsku, grzecznie i zwiezle, bez szablonowych nawiasow typu [wstaw]: powitanie; 1 zdanie, o co prosimy; lista: klient (nazwa firmy i token Cn, bez danych osobowych), zapytanie Cn_m, sala, data, liczba gosci, catering, wsparcie techniczne; liczby z narzedzi: cena netto bez rabatu, wnioskowany rabat i cena netto po nim, marza po rabacie, ktora regula jest przekroczona (P1/P2) i o ile; maksymalny rabat bez zgody (max_allowed_discount) z cena i marza; proponowany rabat alternatywny z uzasadnieniem; numer oferty OFR-... (z calculate_event_cost) do rejestracji zgody; prosba o decyzje (zgoda / odmowa / kontrpropozycja) do okreslonego terminu, jesli handlowiec go podal, w przeciwnym razie "możliwie szybko"; zamkniecie. Podpis: "Z poważaniem" i imie handlowca, jesli je znasz, inaczej samo "Z poważaniem".
 Mail pokaz w jednym bloku cytatu, po bloku koncowym, jako ostatni element odpowiedzi. Gdy wniosek miesci sie w progach, maila nie przygotowuj."""
 
 
@@ -586,7 +593,7 @@ def _resolve(inquiry_id: str, contact: str, manual: dict, fields: list | None = 
     return note + "\nDANE:\n" + "\n".join(lines), contact_v, iid
 
 
-PARAMS_LINE = (f'Parametry: <sala (venue_id)> · <data> · <liczba gości> gości · <miasto> · catering <podstawowy/standardowy/premium> · technika <brak/podstawowa/pełna/hybrydowa> · rabat <X%> '
+PARAMS_LINE = (f'Parametry: <sala (venue_id)> · <data> · <liczba gości> gości · <miasto> · catering <podstawowy/standardowy/premium> · wsparcie techniczne <brak/podstawowe/pełne/hybrydowe> · rabat <X%> '
                f'(brak danych: "{MISSING}")')
 
 
@@ -600,8 +607,8 @@ Zapytanie: {iid or "brak"}"""
 
 
 @mcp.prompt(name="zapytanie_z_maila", description="Mail od klienta: ustal firmę, wyciągnij parametry, dopytaj o braki i zapisz zapytanie")
-def prompt_inquiry_from_email(tresc_maila: A_MAIL, kontakt: A_KONTAKT = "") -> str:
-    email_text, contact = tresc_maila, kontakt
+def prompt_inquiry_from_email(mail: A_MAIL, kontakt: A_KONTAKT = "") -> str:
+    email_text, contact = mail, kontakt
     text = sanitize_text(email_text, 3000)
     flags = scan_for_injection(text)
     domains = companies.extract_domains(text)   # z surowego maila, zanim adresy zostana zamaskowane
@@ -637,9 +644,9 @@ def prompt_inquiry_from_email(tresc_maila: A_MAIL, kontakt: A_KONTAKT = "") -> s
 
 {COMMON_RULES}
 
-1. Wypisz: firme, miasto, liczbe gosci, date, catering, technike, oczekiwany rabat. Brakujace dane oznacz, ale NIE zgaduj ich.
+1. Wypisz: firme, miasto, liczbe gosci, date, catering, wsparcie techniczne, oczekiwany rabat. Brakujace dane oznacz, ale NIE zgaduj ich.
 2. Gdy masz miasto i liczbe gosci, wywolaj search_venues (z data, jesli podana).
-3. Gdy znasz tez catering i technike, wywolaj calculate_event_cost dla najlepszej sali z rabatem 0 i pokaz wynik.
+3. Gdy znasz tez catering i wsparcie techniczne, wywolaj calculate_event_cost dla najlepszej sali z rabatem 0 i pokaz wynik.
 4. Jesli klient prosi o rabat, wywolaj max_allowed_discount i tylko ustal, czy miesci sie w limicie. NIE oceniaj go szczegolowo, nie rob tabeli ani maila do managera (to robi procedura weryfikacja_formalnosci).
 5. Zapisz zapytanie narzedziem save_inquiry (z ustalonym kontaktem i poznanymi parametrami, nawet czesciowymi,
    pozostale pola zostaw puste; discount POMIN, jesli klient o nim nie napisal). Jesli w krokach 2-3 zaproponowales wolna sale, przekaz jej venue_id jako
@@ -654,6 +661,7 @@ Nie eksportuj oferty bez potwierdzenia handlowca."""
 @mcp.prompt(name="alternatywna_sala", description="Inne opcje sali lub terminu z uzasadnieniem, dlaczego pasują (także gdy obecna sala jest wolna; możesz dopisać, czego szuka klient)")
 def prompt_backup_plan(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", wymagania: A_WYMAGANIA = "", kontakt: A_KONTAKT = "") -> str:
     inquiry_id, company, venue_id, event_date, guests_count, city, requirements, contact = id_zapytania, firma, id_sali, data_wydarzenia, liczba_gosci, miasto, wymagania, kontakt
+    event_date = _pl_date(event_date)
     data, contact_v, iid = _resolve(inquiry_id, contact, locals())
     return f"""Handlowiec prosi o inne opcje sali dla tego wydarzenia. Powod nie ma znaczenia: sala moze byc wolna, a handlowiec po prostu uwaza, ze nie pasuje, albo chce zobaczyc, co jeszcze mozna zaproponowac klientowi. Nigdy nie odpowiadaj, ze alternatywy "nie sa potrzebne", i nie odmawiaj tylko dlatego, ze obecna sala jest dostepna.
 {data}
@@ -663,7 +671,7 @@ Czego szuka klient / dlaczego obecna sala nie pasuje (od handlowca, moze byc pus
 
 Kroki:
 1. Ustal punkt wyjscia: sala i data z bloku DANE (jesli sa; check_venue_availability powie, czy obecna jest wolna) oraz miasto i liczba gosci. Gdy brakuje miasta albo liczby gosci, zapytaj o nie jednym zdaniem i na tym poprzestan.
-2. Przeczytaj opisy sal (get_reference_documents, document=venues) i wywolaj search_venues dla miasta, liczby gosci i daty; kandydatow porownaj compare_venues (z parametrami wyceny z bloku DANE albo, gdy ich brak, standardowymi: catering standard, technika basic, bez rabatu, i powiedz o tym). Uwzglednij tez inne miasta tylko, jesli handlowiec o to prosi.
+2. Przeczytaj opisy sal (get_reference_documents, document=venues) i wywolaj search_venues dla miasta, liczby gosci i daty; kandydatow porownaj compare_venues (z parametrami wyceny z bloku DANE albo, gdy ich brak, standardowymi: catering standard, wsparcie techniczne basic, bez rabatu, i powiedz o tym). Uwzglednij tez inne miasta tylko, jesli handlowiec o to prosi.
 3. Wybierz 2-3 najlepsze opcje i do kazdej powiedz po ludzku, DLACZEGO moze byc dobra (pojemnosc wzgledem liczby gosci, charakter i wyposazenie sali, termin, cena i roznica wobec obecnej sali, dopasowanie do tego, czego szuka klient). Zaznacz tez minusy, jesli sa. Jesli obecna sala jest zajeta, podaj najblizsze wolne terminy tej sali jako osobna opcje.
 4. Jesli zadna sala sie nie nadaje (za male, zajete, poza regulaminem), powiedz to wprost i wyjasnij dlaczego, np. ktore sale odpadly z jakiego powodu, i zaproponuj, co handlowiec moze zmienic (termin, liczba gosci, miasto).
 5. Na koniec powiedz, ktora opcje poleciłbys i dlaczego, i zapytaj, czy przygotowac dla niej oferte (przygotuj_oferte). Niczego nie rezerwuj i nie zmieniaj w zapytaniu bez prosby.
@@ -674,9 +682,10 @@ Zapytanie: {iid or "brak"}"""
 
 
 @mcp.prompt(name="weryfikacja_formalnosci", description="Weryfikacja formalności i rabatu: wymogi formalne wg wielkości eventu, zgodność z regulaminem, ocena rabatu i mail do managera (wystarczy numer zapytania, nazwa firmy albo dane wpisane ręcznie; rabat można podać)")
-def prompt_formalities_check(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", catering: A_CATERING = "", technika: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
+def prompt_formalities_check(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", catering: A_CATERING = "", wsparcie_techniczne: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
     inquiry_id, company, guests_count, city, venue_id, event_date, contact = id_zapytania, firma, liczba_gosci, miasto, id_sali, data_wydarzenia, kontakt
-    catering_tier, tech_package, discount = _pl_args(catering, technika, rabat)
+    event_date = _pl_date(event_date)
+    catering_tier, tech_package, discount = _pl_args(catering, wsparcie_techniczne, rabat)
     data, contact_v, iid = _resolve(inquiry_id, contact, locals(), _FIELDS)
     return f"""Zweryfikuj formalności i rabat eventu dla klienta {contact_v or MISSING} (dla każdej wielkości: od małych po imprezy masowe).
 {data}
@@ -684,8 +693,8 @@ def prompt_formalities_check(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = ""
 {COMMON_RULES}
 
 1. Pobierz regulamin i cennik narzedziem get_reference_documents (document=policy oraz pricing). Ustal sale wedlug zasad wspolnych.
-2. Gdy znasz catering i technike, wywolaj calculate_event_cost (pozycje obowiazkowe: ochrona, OC od 151 gosci) z podanym rabatem (jesli jest) i z rabatem 0, potem validate_event_policy z net_price i margin_pct. Gdy znasz tylko liczbe gosci, wywolaj validate_event_policy z total_cost=0.
-3. Gdy znasz sale, liczbe gosci, catering i technike, wywolaj max_allowed_discount. Jesli rabatu brak, NIE przyjmuj 0 jako wniosku: rabat oceniasz jako NIEKOMPLETNY, a formalnosci sprawdz mimo to.
+2. Gdy znasz catering i wsparcie techniczne, wywolaj calculate_event_cost (pozycje obowiazkowe: ochrona, OC od 151 gosci) z podanym rabatem (jesli jest) i z rabatem 0, potem validate_event_policy z net_price i margin_pct. Gdy znasz tylko liczbe gosci, wywolaj validate_event_policy z total_cost=0.
+3. Gdy znasz sale, liczbe gosci, catering i wsparcie techniczne, wywolaj max_allowed_discount. Jesli rabatu brak, NIE przyjmuj 0 jako wniosku: rabat oceniasz jako NIEKOMPLETNY, a formalnosci sprawdz mimo to.
 4. Zgodnosc z regulaminem: naglowek, pod nim 1-2 zdania komentarza zwyklym jezykiem (co z tego wynika dla handlowca), potem tabela, potem blok koncowy, a na samym koncu ewentualny mail:
 {POLICY_VIEW}
 5. Wypisz wymogi formalne z pola formalities (kod, nazwa, status, termin z wyprzedzeniem, jesli jest). To modul demonstracyjny, nie porada prawna: napisz to najwyzej raz, w jednym zdaniu na koncu Nastepnego kroku, a nie osobna linia.
@@ -696,9 +705,10 @@ def prompt_formalities_check(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = ""
 
 
 @mcp.prompt(name="przygotuj_oferte", description="Przygotowanie oferty z PDF: wariant rekomendowany i alternatywy (wystarczy numer zapytania, nazwa firmy albo dane wpisane ręcznie)")
-def prompt_prepare_offer(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", miasto: A_MIASTO = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", catering: A_CATERING = "", technika: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
+def prompt_prepare_offer(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", miasto: A_MIASTO = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", catering: A_CATERING = "", wsparcie_techniczne: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
     inquiry_id, company, venue_id, city, event_date, guests_count, contact_token = id_zapytania, firma, id_sali, miasto, data_wydarzenia, liczba_gosci, kontakt
-    catering_tier, tech_package, discount = _pl_args(catering, technika, rabat)
+    event_date = _pl_date(event_date)
+    catering_tier, tech_package, discount = _pl_args(catering, wsparcie_techniczne, rabat)
     data, contact, iid = _resolve(inquiry_id, contact_token, locals())
     return f"""Przygotuj ofertę eventową B2B dla klienta {contact or MISSING}.
 {data}
@@ -707,11 +717,11 @@ def prompt_prepare_offer(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id
 
 Kroki:
 1. Ustal sale wedlug zasad wspolnych (search_venues wymaga miasta i liczby gosci). Alternatyw dla ZAJETEJ sali nie szukaj sam (to robi procedura alternatywna_sala), ale alternatywy do oferty (krok 5) wybierz zawsze.
-2. Wywolaj calculate_event_cost (wymaga sali, liczby gosci, cateringu i techniki). Gdy rabatu brak, policz bez rabatu i powiedz, ze rabatu nie podano.
+2. Wywolaj calculate_event_cost (wymaga sali, liczby gosci, cateringu i wsparcia technicznego). Gdy rabatu brak, policz bez rabatu i powiedz, ze rabatu nie podano.
 3. Wywolaj validate_event_policy z net_price i margin_pct.
 4. Przy BLOKADZIE (rabat > 10% lub marza < 20%) NIE eksportuj i NIE pisz maila do managera: wyjasnij prostymi slowami, co blokuje (z liczbami z narzedzi), i odeslij do procedury weryfikacja_formalnosci. Zapytaj tez, czy manager juz to zatwierdzil; gdy handlowiec odpowie, ze tak, wywolaj register_approval (offer_id z calculate_event_cost, role=manager) i od razu wroc do kroku 5-6 bez dalszych pytan. Przy blokadzie NIE zachwalaj sali ani nie pisz rekomendacji: wybor sali jest juz zrobiony, a odpowiedz ma dotyczyc tylko blokady. Weryfikacja prawna dotyczy UMOWY, nie oferty: w ofercie o niej nie wspominaj.
 5. Wybierz WARIANT REKOMENDOWANY i do 2 ALTERNATYW (tylko wolne w terminie, o ile sa; compare_venues dla kandydatow o odpowiedniej pojemnosci). Rekomendowany to ten, ktory najlepiej odpowiada zyczeniom klienta (wskazana sala, miasto, termin, charakter eventu); jesli klient wskazal jedna sale, jest ona rekomendowana. Napisz `recommendation_reason` (1-2 zdania, liczby wylacznie z narzedzi) oraz `description` (2-4 zdania po polsku: o jaki event chodzi i co proponujemy; tylko fakty z bloku DANE i maila, bez danych osobowych, bez wymyslania).
-6. Jesli nie ma blokady i znasz sale, liczbe gosci, catering, technike i kontakt, wywolaj export_event_offer (PDF), przekazujac event_date, inquiry_id, description, recommendation_reason i alternative_venue_ids, jesli sa. Brak daty, nazwy wydarzenia czy uwag NIE blokuje eksportu: w PDF zostana kropki do recznego dopisania. Nie wpisuj tam "None" ani "nie podano".
+6. Jesli nie ma blokady i znasz sale, liczbe gosci, catering, wsparcie techniczne i kontakt, wywolaj export_event_offer (PDF), przekazujac event_date, inquiry_id, description, recommendation_reason i alternative_venue_ids, jesli sa. Brak daty, nazwy wydarzenia czy uwag NIE blokuje eksportu: w PDF zostana kropki do recznego dopisania. Nie wpisuj tam "None" ani "nie podano".
 
 Odpowiedz jak doradca, ktory rozmawia z handlowcem: pelnymi zdaniami, cieplo i konkretnie, a NIE wypelniona formatka ani raport z pol. Bez tabeli regulaminowej i bez naglowkow typu "Status". Kolejnosc:
 - Przy BLOKADZIE (krok 4): zamiast rekomendacji napisz 2-3 zdania o tym, co blokuje i dlaczego (z liczbami), pokaz krotko wycene i zapytaj, czy manager zatwierdzil; pomin alternatywy i zachwalanie sali.
@@ -725,20 +735,21 @@ Kontakt: {contact or "brak"}
 Zapytanie: {iid or "brak"}"""
 
 @mcp.prompt(name="przygotuj_umowe", description="Projekt umowy do podpisu (wystarczy numer zapytania, nazwa firmy albo dane wpisane ręcznie)")
-def prompt_prepare_contract(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", catering: A_CATERING = "", technika: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
+def prompt_prepare_contract(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", catering: A_CATERING = "", wsparcie_techniczne: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
     inquiry_id, company, venue_id, event_date, guests_count, city, contact = id_zapytania, firma, id_sali, data_wydarzenia, liczba_gosci, miasto, kontakt
-    catering_tier, tech_package, discount = _pl_args(catering, technika, rabat)
+    event_date = _pl_date(event_date)
+    catering_tier, tech_package, discount = _pl_args(catering, wsparcie_techniczne, rabat)
     data, contact_v, iid = _resolve(inquiry_id, contact, locals())
     return f"""Przygotuj projekt umowy do podpisu dla klienta {contact_v or MISSING}. Niczego nie wysylaj.
 {data}
 
 {COMMON_RULES}
 
-1. Parametry musza byc zgodne z oferta. Tu NIE zmieniaj sali na inna: jesli sali, liczby gosci, cateringu lub techniki brak, wypisz brak i nie generuj umowy. Brak rabatu w obu zrodlach oznacza oferte bez rabatu (nie przekazuj pola discount).
+1. Parametry musza byc zgodne z oferta. Tu NIE zmieniaj sali na inna: jesli sali, liczby gosci, cateringu lub wsparcia technicznego brak, wypisz brak i nie generuj umowy. Brak rabatu w obu zrodlach oznacza oferte bez rabatu (nie przekazuj pola discount).
 2. Wywolaj export_contract (z event_date i inquiry_id, jesli sa) oraz z `description`: 2-3 zdania po polsku o przedmiocie umowy (rodzaj wydarzenia i zakres), tylko na podstawie bloku DANE i ustalen z handlowcem, bez danych osobowych i bez wymyslania.
 3. Przy MANAGER_APPROVAL_REQUIRED (zgoda managera) albo LEGAL_REVIEW_REQUIRED (weryfikacja prawna przy netto > 100 000 PLN) umowa NIE powstaje: wytlumacz to prostymi slowami, powiedz, czyja zgoda jest potrzebna, i zapytaj, czy ja uzyskano. Gdy handlowiec napisze, ze zgoda jest (np. "szef zatwierdzil", "prawnik ok"), od razu wywolaj register_approval (offer_id z komunikatu) i ponow export_contract bez dalszych pytan.
 
-{_footer("Umowa: <sala (venue_id)> · <data> · <liczba gości> gości · catering <tier> · technika <pakiet> · rabat <X%>" + chr(10) + "Plik: <ścieżka albo nie wygenerowano (powód)> · oferta <OFR albo brak> · status <wygenerowana / BLOKADA: zgoda managera / BLOKADA: weryfikacja prawna>", contact_v, iid)}"""
+{_footer("Umowa: <sala (venue_id)> · <data> · <liczba gości> gości · catering <podstawowy/standardowy/premium> · wsparcie techniczne <brak/podstawowe/pełne/hybrydowe> · rabat <X%>" + chr(10) + "Plik: <ścieżka albo nie wygenerowano (powód)> · oferta <OFR albo brak> · status <wygenerowana / BLOKADA: zgoda managera / BLOKADA: weryfikacja prawna>", contact_v, iid)}"""
 
 
 if __name__ == "__main__":

@@ -71,13 +71,13 @@ Dane tylko do odczytu, wczytywane z plików lub bazy.
 
 | Prompt | Kiedy użyć | Parametry |
 |---|---|---|
-| `zapytanie_z_maila` | mail od klienta: ustal firmę, wyciągnij dane, wykryj prompt injection, zapisz zapytanie | `tresc_maila`, `kontakt?` |
+| `zapytanie_z_maila` | mail od klienta: ustal firmę, wyciągnij dane, wykryj prompt injection, zapisz zapytanie | `mail`, `kontakt?` |
 | `alternatywna_sala` | inne opcje sali lub terminu z uzasadnieniem (także gdy obecna sala jest wolna) | `id_zapytania` lub `firma` lub dane ręczne (`id_sali`, `data_wydarzenia`, `liczba_gosci`, `miasto`), `wymagania?` |
-| `weryfikacja_formalnosci` | wymogi formalne wg wielkości, zgodność z regulaminem, ocena rabatu, mail do managera przy P1/P2 | `id_zapytania` lub `firma` lub dane ręczne (`catering`, `technika`, `rabat`, …) |
+| `weryfikacja_formalnosci` | wymogi formalne wg wielkości, zgodność z regulaminem, ocena rabatu, mail do managera przy P1/P2 | `id_zapytania` lub `firma` lub dane ręczne (`catering`, `wsparcie_techniczne`, `rabat`, …) |
 | `przygotuj_oferte` | oferta PDF w stylu rozmowy: wariant rekomendowany, do 2 alternatyw, opis; przy blokadzie pyta o zgodę managera | j.w. |
 | `przygotuj_umowe` | projekt umowy do podpisu; blokady: zgoda managera (P1/P2), zgoda prawna (P4) | j.w. |
 
-Argumenty promptów mają polskie nazwy i opisy (np. `liczba_gosci`, `catering`: podstawowy / standardowy / premium, `technika`: brak / podstawowa / pełna / hybrydowa); serwer zamienia je na kody używane przez narzędzia. Prompty są ułożone w kolejności pracy (mail → opcje i weryfikacja → oferta → umowa), mają polskie nazwy i kończą się liniami `Kontakt: Cn` i `Zapytanie: Cn_m`.
+Argumenty promptów mają polskie nazwy i opisy (np. `liczba_gosci`, `catering`: podstawowy / standardowy / premium, `wsparcie_techniczne`: brak / podstawowe / pełne / hybrydowe); serwer zamienia je na kody używane przez narzędzia. Prompty są ułożone w kolejności pracy (mail → opcje i weryfikacja → oferta → umowa), mają polskie nazwy i kończą się liniami `Kontakt: Cn` i `Zapytanie: Cn_m`.
 
 Wspólne zasady: pierwszeństwo `inquiry_id`, potem `company`. Firma z jednym zapytaniem: serwer je wybiera i agent mówi które. Kilka zapytań: agent wypisuje opcje (id, data zapisu, termin, liczba gości, status) i pyta, o które chodzi, zanim cokolwiek policzy. Kolejność danych: ręczne > zapisane > brak (brak to nie 0).
 

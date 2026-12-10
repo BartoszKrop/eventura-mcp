@@ -71,7 +71,7 @@ def test_large_event_checklist_covers_any_size():
 def test_email_prompt_asks_find_company_with_domain_before_save():
     async def calls(s):
         return await s.get_prompt("zapytanie_z_maila", {
-            "tresc_maila": "Dzien dobry, zapytanie na 80 osob w Krakowie. Pozdrawiam, Ewa Test, Zenit Media sp. z o.o., ewa@zenit-media.pl"})
+            "mail": "Dzien dobry, zapytanie na 80 osob w Krakowie. Pozdrawiam, Ewa Test, Zenit Media sp. z o.o., ewa@zenit-media.pl"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "find_company" in text and "zenit-media.pl" in text and "create_contact" in text
@@ -80,6 +80,6 @@ def test_email_prompt_asks_find_company_with_domain_before_save():
 
 def test_email_prompt_recognized_contact_skips_company_lookup():
     async def calls(s):
-        return await s.get_prompt("zapytanie_z_maila", {"tresc_maila": "Prosimy o wycene, 50 osob.", "kontakt": "C7"})
+        return await s.get_prompt("zapytanie_z_maila", {"mail": "Prosimy o wycene, 50 osob.", "kontakt": "C7"})
 
     assert "find_company" not in _run(_session_calls(calls)).messages[0].content.text.split("{")[0].split("DANE od klienta")[0]
