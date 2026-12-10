@@ -686,14 +686,14 @@ def save_inquiry(contact_id: int, city: str | None, guests_count: int | None, ca
                   tech_package: str | None, discount: float | None, event_date: str | None,
                   suggested_venue_id: str | None = None, outdoor: bool | None = None,
                   sells_alcohol: bool | None = None, music: bool | None = None) -> str:
-    """Zapisuje zapytanie pod czytelnym id w formacie CU<contact_id>_<numer kolejny dla tej firmy>,
-    np. "CU43_1" dla pierwszego zapytania firmy CU43, "CU43_2" dla drugiego itd."""
+    """Zapisuje zapytanie pod czytelnym id w formacie C<contact_id>_<numer kolejny dla tej firmy>,
+    np. "C43_1" dla pierwszego zapytania firmy C43, "C43_2" dla drugiego itd."""
     flag = lambda v: None if v is None else int(bool(v))  # noqa: E731
     for attempt in range(5):   # przy rownoleglym zapisie dwoch uzytkownikow kolidujacy numer losujemy ponownie
         with closing(_rw()) as con:
             seqs = [r["inquiry_id"] for r in con.rows("SELECT inquiry_id FROM inquiries WHERE contact_id = ?", (contact_id,))]
             seq = max([int(i.rsplit("_", 1)[1]) for i in seqs] + [0]) + 1
-            inquiry_id = f"CU{contact_id}_{seq}"
+            inquiry_id = f"C{contact_id}_{seq}"
             try:
                 con.execute(
                     f"INSERT INTO inquiries ({_INQ_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",

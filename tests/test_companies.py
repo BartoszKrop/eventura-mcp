@@ -39,17 +39,17 @@ def test_extract_domains_skips_free_mail():
 
 def test_find_company_exact_after_normalization():
     r = core.find_company("acme software SP Z O O")
-    assert r["result"] == "match" and r["contact_token"] == "CU1"
+    assert r["result"] == "match" and r["contact_token"] == "C1"
 
 
 def test_find_company_with_legal_form_and_diacritics():
-    assert core.find_company("Nordic Logistics SA")["contact_token"] == "CU2"
-    assert core.find_company("BIOFARMA POLSKA")["contact_token"] == "CU3"
+    assert core.find_company("Nordic Logistics SA")["contact_token"] == "C2"
+    assert core.find_company("BIOFARMA POLSKA")["contact_token"] == "C3"
 
 
 def test_find_company_by_email_domain():
     r = core.find_company(email_domain="jan.nowak@technova.example")
-    assert r["result"] == "match" and r["contact_token"] == "CU5" and r["matched_by"] == "email_domain"
+    assert r["result"] == "match" and r["contact_token"] == "C5" and r["matched_by"] == "email_domain"
 
 
 def test_find_company_free_mail_domain_is_not_enough():
@@ -59,12 +59,12 @@ def test_find_company_free_mail_domain_is_not_enough():
 
 def test_find_company_typo_gives_candidates_not_match():
     r = core.find_company("Acme Sofware")
-    assert r["result"] == "candidates" and r["candidates"][0]["contact_token"] == "CU1"
+    assert r["result"] == "candidates" and r["candidates"][0]["contact_token"] == "C1"
 
 
 def test_find_company_short_name_contained_in_longer_is_candidate():
     r = core.find_company("Acme")
-    assert r["result"] == "candidates" and r["candidates"][0]["contact_token"] == "CU1"
+    assert r["result"] == "candidates" and r["candidates"][0]["contact_token"] == "C1"
 
 
 def test_find_company_unknown_is_none():
@@ -81,7 +81,7 @@ def test_find_company_domain_conflicting_with_name_asks():
     r = core.find_company("Nordic Logistics", "biofarma.example")
     assert r["result"] == "candidates"
     tokens = {c["contact_token"] for c in r["candidates"]}
-    assert tokens == {"CU2", "CU3"}
+    assert tokens == {"C2", "C3"}
 
 
 def test_find_company_ignores_erased_contacts():
@@ -99,14 +99,14 @@ def test_find_company_result_has_no_personal_data():
 
 def test_create_contact_returns_existing_company():
     r = core.create_contact("ACME Software sp. z o.o.")
-    assert r["created"] is False and r["contact_token"] == "CU1"
+    assert r["created"] is False and r["contact_token"] == "C1"
     assert len(db.list_contacts_public()) == 6
 
 
 def test_create_contact_new_company_stores_key_and_domain():
     r = core.create_contact("Nowa Firma S.A.", "CEO", email_domain="szef@nowa-firma.pl")
     assert r["created"] is True
-    c = db.get_contact(int(r["contact_token"][2:]))
+    c = db.get_contact(int(r["contact_token"][1:]))
     assert c["company_key"] == "nowa firma" and c["email_domain"] == "nowa-firma.pl"
     assert core.find_company(email_domain="nowa-firma.pl")["contact_token"] == r["contact_token"]
 
@@ -120,25 +120,25 @@ def test_create_contact_similar_company_needs_confirmation():
 # --- resolve_case ---------------------------------------------------------------------------------------
 
 def test_resolve_case_inquiry_id_wins_without_questions():
-    core.save_inquiry("CU1", guests_count=40)
-    core.save_inquiry("CU1", guests_count=50)
-    r = core.resolve_case(company="Acme", inquiry_id="CU1_2")
-    assert r["result"] == "resolved" and r["inquiry"]["inquiry_id"] == "CU1_2"
+    core.save_inquiry("C1", guests_count=40)
+    core.save_inquiry("C1", guests_count=50)
+    r = core.resolve_case(company="Acme", inquiry_id="C1_2")
+    assert r["result"] == "resolved" and r["inquiry"]["inquiry_id"] == "C1_2"
 
 
 def test_resolve_case_single_inquiry_is_taken():
-    core.save_inquiry("CU1", guests_count=40, event_date="2027-01-14")
+    core.save_inquiry("C1", guests_count=40, event_date="2027-01-14")
     r = core.resolve_case(company="Acme Software")
-    assert r["result"] == "resolved" and r["inquiry"]["inquiry_id"] == "CU1_1"
+    assert r["result"] == "resolved" and r["inquiry"]["inquiry_id"] == "C1_1"
 
 
 def test_resolve_case_many_asks_with_dates():
-    core.save_inquiry("CU1", guests_count=40, event_date="2027-01-14")
-    core.save_inquiry("CU1", guests_count=80)
+    core.save_inquiry("C1", guests_count=40, event_date="2027-01-14")
+    core.save_inquiry("C1", guests_count=80)
     r = core.resolve_case(company="Acme Software sp. z o.o.")
     assert r["result"] == "choose" and len(r["options"]) == 2
     assert all("zapisano" in o and "status:" in o for o in r["options"])
-    assert any(o.startswith("CU1_1") and "14.01.2027" in o and "40 osób" in o for o in r["options"])
+    assert any(o.startswith("C1_1") and "14.01.2027" in o and "40 osób" in o for o in r["options"])
     assert "Nie licz" in r["instruction"]
 
 
@@ -154,7 +154,7 @@ def test_resolve_case_validates_input():
     with pytest.raises(ToolInputError):
         core.resolve_case(company="Acme Software", kind="contract")
     with pytest.raises(ToolInputError):
-        core.resolve_case(inquiry_id="CU1_99")
+        core.resolve_case(inquiry_id="C1_99")
 
 
 # --- rejestr ofert, wersje, statusy ------------------------------------------------------------------------
@@ -170,28 +170,28 @@ def _export(token_inquiry: tuple[str, str], fmt="pdf"):
 
 
 def test_exports_are_listed_with_versions_and_dates():
-    iid = core.save_inquiry("CU1", guests_count=100)["inquiry_id"]
-    _export(("CU1", iid))
-    _export(("CU1", iid))
+    iid = core.save_inquiry("C1", guests_count=100)["inquiry_id"]
+    _export(("C1", iid))
+    _export(("C1", iid))
     offers = core.list_offers(company="Acme Software")["offers"]
     assert {o["version"] for o in offers} == {1, 2}
-    assert {o["file_name"] for o in offers} == {"CU1_1_oferta.pdf", "CU1_1_oferta_2.pdf"}
+    assert {o["file_name"] for o in offers} == {"C1_1_oferta.pdf", "C1_1_oferta_2.pdf"}
     assert all("zapisano" in o["label"] for o in offers)
-    assert core.list_offers(inquiry_id=iid)["count"] == 2 and core.list_offers(contact="CU2")["count"] == 0
+    assert core.list_offers(inquiry_id=iid)["count"] == 2 and core.list_offers(contact="C2")["count"] == 0
 
 
 def test_inquiry_label_shows_offer_status():
-    iid = core.save_inquiry("CU1", guests_count=100)["inquiry_id"]
+    iid = core.save_inquiry("C1", guests_count=100)["inquiry_id"]
     assert "bez oferty" in core.list_inquiries(inquiry_id=iid)["inquiries"][0]["label"]
-    _export(("CU1", iid))
+    _export(("C1", iid))
     assert "oferta wygenerowana" in core.list_inquiries(inquiry_id=iid)["inquiries"][0]["label"]
 
 
 def test_resolve_case_offers():
-    iid = core.save_inquiry("CU1", guests_count=100)["inquiry_id"]
-    _export(("CU1", iid))
+    iid = core.save_inquiry("C1", guests_count=100)["inquiry_id"]
+    _export(("C1", iid))
     assert core.resolve_case(company="Acme Software", kind="offer")["result"] == "resolved"
-    _export(("CU1", iid))
+    _export(("C1", iid))
     r = core.resolve_case(company="Acme Software", kind="offer")
     assert r["result"] == "choose" and len(r["options"]) == 2
 
@@ -210,5 +210,5 @@ def test_old_contacts_table_gets_company_key_backfilled():
         con.execute("ALTER TABLE contacts DROP COLUMN email_domain")
         con.execute("DROP TABLE offers")
         con.commit()
-    assert core.find_company("Acme Software")["contact_token"] == "CU1"
+    assert core.find_company("Acme Software")["contact_token"] == "C1"
     assert core.list_offers()["count"] == 0

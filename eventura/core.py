@@ -33,13 +33,13 @@ from .security import (
 
 
 # =============================================================================================
-# Pseudonimizacja kontaktow (RODO): model widzi tylko tokeny: CUn = firma (np. "CU42"); COn = osoba kontaktowa (pojawia sie tylko
+# Pseudonimizacja kontaktow (RODO): model widzi tylko tokeny: Cn = firma (np. "C42"); COn = osoba kontaktowa (pojawia sie tylko
 # po pseudonimizacji maila, nie jest przyjmowana przez zadne narzedzie)
 # =============================================================================================
 
 def contact_token(contact_id: int) -> str:
-    """Token firmy (Customer): CU42."""
-    return f"CU{contact_id}"
+    """Token firmy (Customer): C42."""
+    return f"C{contact_id}"
 
 
 def person_token(person_id: int) -> str:
@@ -48,12 +48,12 @@ def person_token(person_id: int) -> str:
 
 
 def parse_contact_token(value: object) -> int:
-    """Akceptuje wylacznie token firmy CUn (np. "CU42"). Surowy numer, token osoby (COn), imie i nazwisko sa odrzucane."""
+    """Akceptuje wylacznie token firmy Cn (np. "C42"). Surowy numer, token osoby (COn), imie i nazwisko sa odrzucane."""
     if not isinstance(value, str):
-        raise ToolInputError("INVALID_CONTACT", "oczekiwano tokenu firmy w formacie CUn (np. CU42)")
+        raise ToolInputError("INVALID_CONTACT", "oczekiwano tokenu firmy w formacie Cn (np. C42)")
     m = CONTACT_TOKEN_RE.fullmatch(value.strip())
     if not m:
-        raise ToolInputError("INVALID_CONTACT", "oczekiwano tokenu firmy w formacie CUn, np. CU42 (bez danych osobowych)")
+        raise ToolInputError("INVALID_CONTACT", "oczekiwano tokenu firmy w formacie Cn, np. C42 (bez danych osobowych)")
     return int(m.group(1))
 
 
@@ -64,7 +64,7 @@ def _company_view(c: dict, **extra) -> dict:
 def find_company(company_name: object = None, email_domain: object = None) -> dict:
     """Szuka firmy w bazie (kontakt = firma). Kolejnosc: domena e-mail, dokladny klucz nazwy (bez formy prawnej
     i polskich znakow), podobienstwo nazwy. Zwraca:
-    - result "match": pewne dopasowanie (jedna firma, token CUn) - mozna uzyc bez pytania;
+    - result "match": pewne dopasowanie (jedna firma, token Cn) - mozna uzyc bez pytania;
     - result "candidates": podobne lub niejednoznaczne firmy - handlowiec wybiera, agent NIE zgaduje;
     - result "none": nie ma takiej firmy."""
     name = sanitize_text(company_name, 120) if company_name not in (None, "") else ""
@@ -142,7 +142,7 @@ def _create_contact_impl(company: object, role_title: object = None, email_domai
 def pseudonymize_text(text: str, capture_pending: bool = False) -> str:
     """Zamienia w tekscie swobodnym znane dane osob na tokeny, a pozostale e-maile, telefony i PESEL maskuje.
     - osoby z contact_persons (imie nazwisko, nazwisko, imie, e-mail, telefon) -> COn;
-    - starsze dane osobowe w tabeli contacts -> CUn (token firmy).
+    - starsze dane osobowe w tabeli contacts -> Cn (token firmy).
     capture_pending=True (tylko mail z promptu): pierwszy nieznany e-mail i telefon z maila zapisuje tymczasowo na
     serwerze pod tokenem COTn (osoba jeszcze bez firmy), zamiast je tylko maskowac.
     Dziala po stronie serwera, zanim tekst trafi do modelu. Nie zna osob, ktorych nie ma w bazie (te zostaja
@@ -254,8 +254,8 @@ def pseudonymize_mail(text: str, domains: list[str]) -> str:
 
 
 def firms_in_text(text: str) -> list[str]:
-    """Tokeny firm (CUn) rozpoznane w tekscie po pseudonimizacji: bezposrednio (CUn) albo przez osobe (COn -> jej firma)."""
-    ids = {int(m) for m in re.findall(r"\bCU(\d{1,9})\b", text)}
+    """Tokeny firm (Cn) rozpoznane w tekscie po pseudonimizacji: bezposrednio (Cn) albo przez osobe (COn -> jej firma)."""
+    ids = {int(m) for m in re.findall(r"\bC(\d{1,9})\b", text)}
     for pid in {int(m) for m in re.findall(r"\bCO(\d{1,9})\b", text)}:
         cid = db.get_person_contact_id(pid)
         if cid:
@@ -278,7 +278,7 @@ def public_contact(contact_id: int) -> dict:
     }
 
 
-INQUIRY_ID_RE = re.compile(r"^CU\d{1,9}_\d{1,6}$")
+INQUIRY_ID_RE = re.compile(r"^C\d{1,9}_\d{1,6}$")
 
 
 def _opt_bool(value: object, what: str) -> bool | None:
@@ -411,7 +411,7 @@ def list_inquiries(contact: object = None, inquiry_id: object = None) -> dict:
     iid = None
     if inquiry_id not in (None, ""):
         if not isinstance(inquiry_id, str) or not INQUIRY_ID_RE.fullmatch(inquiry_id):
-            raise ToolInputError("INVALID_INQUIRY_ID", "oczekiwano formatu CUn_m, np. CU43_1")
+            raise ToolInputError("INVALID_INQUIRY_ID", "oczekiwano formatu Cn_m, np. C43_1")
         iid = inquiry_id
     rows = db.list_inquiries(contact_id=contact_id, inquiry_id=iid)
     offers = db.list_offers(contact_id=contact_id, inquiry_id=iid) if rows else []
@@ -489,7 +489,7 @@ def create_booking(inquiry_id: object) -> dict:
     zapytania. Sala i termin pochodza z ostatniej umowy, nie od modelu. Wstepna blokada (hold) zalozona przy umowie
     zamienia sie w potwierdzona; cudzej ani recznej rezerwacji nigdy nie nadpisuje."""
     if not isinstance(inquiry_id, str) or not INQUIRY_ID_RE.fullmatch(inquiry_id.strip()):
-        raise ToolInputError("INVALID_INQUIRY_ID", "oczekiwano formatu CUn_m, np. CU43_1")
+        raise ToolInputError("INVALID_INQUIRY_ID", "oczekiwano formatu Cn_m, np. C43_1")
     iid = inquiry_id.strip()
     rows = db.list_inquiries(inquiry_id=iid)
     if not rows:
@@ -574,7 +574,7 @@ def list_offers(company: object = None, contact: object = None, inquiry_id: obje
     cid, iid = None, None
     if inquiry_id not in (None, ""):
         if not isinstance(inquiry_id, str) or not INQUIRY_ID_RE.fullmatch(inquiry_id):
-            raise ToolInputError("INVALID_INQUIRY_ID", "oczekiwano formatu CUn_m, np. CU43_1")
+            raise ToolInputError("INVALID_INQUIRY_ID", "oczekiwano formatu Cn_m, np. C43_1")
         iid = inquiry_id
     if contact not in (None, ""):
         cid = parse_contact_token(contact)
@@ -1007,7 +1007,7 @@ def prepare_offer(offer_data: dict) -> dict:
     if contact["erased"]:
         raise ToolInputError("CONTACT_ERASED", "dane kontaktu zostaly usuniete (RODO art. 17); nie mozna wygenerowac oferty")
 
-    # nazwa pliku: numer zapytania (CU48_1) albo sam token firmy (CU48)
+    # nazwa pliku: numer zapytania (C48_1) albo sam token firmy (C48)
     file_stem = contact_token(contact_id)
     iid = offer_data.get("inquiry_id")
     if iid not in (None, ""):

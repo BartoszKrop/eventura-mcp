@@ -79,10 +79,10 @@ def test_flags_must_be_boolean():
 
 
 def test_inquiry_stores_flags():
-    r = core.save_inquiry("CU42", guests_count=80, outdoor=True, sells_alcohol=False)
+    r = core.save_inquiry("C42", guests_count=80, outdoor=True, sells_alcohol=False)
     assert r["outdoor"] is True and r["sells_alcohol"] is False and r["music"] is None
     row = core.list_inquiries(inquiry_id=r["inquiry_id"])["inquiries"][0]
     assert row["outdoor"] is True and row["sells_alcohol"] is False and row["music"] is None
-    core.save_inquiry("CU42", inquiry_id=r["inquiry_id"], music=True)
+    core.save_inquiry("C42", inquiry_id=r["inquiry_id"], music=True)
     row = core.list_inquiries(inquiry_id=r["inquiry_id"])["inquiries"][0]
     assert row["music"] is True and row["outdoor"] is True

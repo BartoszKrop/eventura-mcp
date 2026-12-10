@@ -421,7 +421,7 @@
     <h3 id="modal-person-title">Dodaj kontakt osobowy</h3>
     <input type="hidden" id="person-edit-id">
     <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin-bottom:14px;font-size:0.82rem;color:var(--text-dim)">
-      💡 Customer ID znajdziesz w tabeli <strong style="color:var(--text)">Firmy</strong> — zielona etykieta CU123. Każda osoba musi być przypisana do firmy.
+      💡 Customer ID znajdziesz w tabeli <strong style="color:var(--text)">Firmy</strong> — zielona etykieta C123. Każda osoba musi być przypisana do firmy.
     </div>
     <div class="field">
       <label>Firma (Customer ID) *</label>
@@ -530,7 +530,7 @@ function renderContacts(rows) {
     const cntPer = countPersons(r.contact_id);
     return `
     <tr data-search="${(r.company||'').toLowerCase()} ${(r.company_key||'').toLowerCase()}">
-      <td><span class="cid-badge" onclick="filterByContact(${r.contact_id}, '${esc(r.company)}')">CU${r.contact_id}</span></td>
+      <td><span class="cid-badge" onclick="filterByContact(${r.contact_id}, '${esc(r.company)}')">C${r.contact_id}</span></td>
       <td>${esc(r.company)}</td>
       <td style="color:var(--text-dim);font-size:0.8rem">${esc(r.company_key||'')}</td>
       <td>
@@ -554,7 +554,7 @@ function renderContacts(rows) {
 function populateContactSelect(rows) {
   const sel = document.getElementById('pf-contact-id');
   sel.innerHTML = '<option value="">— wybierz firmę —</option>' +
-    rows.map(r => `<option value="${r.contact_id}">CU${r.contact_id} — ${esc(r.company)}</option>`).join('');
+    rows.map(r => `<option value="${r.contact_id}">C${r.contact_id} — ${esc(r.company)}</option>`).join('');
 }
 
 function openContactModal() {
@@ -587,7 +587,7 @@ async function saveContact() {
     closeModal('contact');
     if (!id && result && result[0]) {
       const cid = result[0].contact_id;
-      toastLong(`Firma zapisana. Customer ID: CU${cid} — użyj go w zakładce Osoby.`);
+      toastLong(`Firma zapisana. Customer ID: C${cid} — użyj go w zakładce Osoby.`);
     } else {
       toast('Zapisano firmę', 'success');
     }
@@ -600,7 +600,7 @@ let activePersonsFilter = null;
 
 function filterByContactPersons(contactId, companyName) {
   activePersonsFilter = contactId;
-  document.getElementById('persons-filter-label').textContent = `Wyświetlane: osoby z firmy „${companyName}" (CU${contactId})`;
+  document.getElementById('persons-filter-label').textContent = `Wyświetlane: osoby z firmy „${companyName}" (C${contactId})`;
   document.getElementById('persons-filter-banner').classList.add('on');
   renderPersons(personsList);
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -620,7 +620,7 @@ let activeContactFilter = null;
 
 function filterByContact(contactId, companyName) {
   activeContactFilter = contactId;
-  document.getElementById('inq-filter-label').textContent = `Wyświetlane: zapytania od „${companyName}" (CU${contactId})`;
+  document.getElementById('inq-filter-label').textContent = `Wyświetlane: zapytania od „${companyName}" (C${contactId})`;
   document.getElementById('inq-filter-banner').classList.add('on');
   renderInquiries(inquiriesList);
   // switch to inquiries tab
@@ -664,7 +664,7 @@ function renderInquiries(rows) {
   tbody.innerHTML = filtered.map(r => `
     <tr data-search="c${r.contact_id} ${(r.suggested_venue_id||'').toLowerCase()} ${(r.city||'').toLowerCase()} ${(r.inquiry_id||'').toLowerCase()}">
       <td style="font-family:monospace;font-size:0.78rem">${esc(r.inquiry_id)}</td>
-      <td><span class="cid-badge" onclick="filterByContact(${r.contact_id}, '${esc(getCompanyName(r.contact_id))}')">CU${r.contact_id}</span></td>
+      <td><span class="cid-badge" onclick="filterByContact(${r.contact_id}, '${esc(getCompanyName(r.contact_id))}')">C${r.contact_id}</span></td>
       <td style="font-size:0.85rem">${esc(getCompanyName(r.contact_id))}</td>
       <td>${esc(r.city||'—')}</td>
       <td style="font-size:0.8rem;font-family:monospace">${esc(r.suggested_venue_id||'—')}</td>
@@ -872,7 +872,7 @@ function renderPersons(rows) {
   tbody.innerHTML = filtered.map(r => `
     <tr data-search="co${r.id} ${(r.first_name||'').toLowerCase()} ${(r.last_name||'').toLowerCase()} ${(r.personal_email||'').toLowerCase()}">
       <td><span class="cid-badge">CO${r.id}</span></td>
-      <td><span class="cid-badge" onclick="filterByContactPersons(${r.contact_id}, '${esc(getCompanyName(r.contact_id))}')">CU${r.contact_id}</span></td>
+      <td><span class="cid-badge" onclick="filterByContactPersons(${r.contact_id}, '${esc(getCompanyName(r.contact_id))}')">C${r.contact_id}</span></td>
       <td>${esc(r.first_name||'')}</td>
       <td>${esc(r.last_name||'')}</td>
       <td>${esc(r.phone||'—')}</td>

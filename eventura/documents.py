@@ -1,5 +1,5 @@
 """Generowanie dokumentow oferty (PDF, CSV). Prawdziwe dane osoby kontaktowej sa wstawiane TUTAJ, lokalnie,
-a nigdy nie wracaja do modelu. Nazwa pliku wynika wylacznie ze zweryfikowanego tokenu CUn / numeru zapytania (brak path traversal)."""
+a nigdy nie wracaja do modelu. Nazwa pliku wynika wylacznie ze zweryfikowanego tokenu Cn / numeru zapytania (brak path traversal)."""
 from __future__ import annotations
 
 import csv
@@ -49,7 +49,7 @@ def _sha256(path: Path) -> str:
 
 
 def _out_path(name: str, ext: str) -> Path:
-    """Np. CU48_1_oferta.pdf; istniejacego pliku nie nadpisuje (kolejne wersje: _2, _3...)."""
+    """Np. C48_1_oferta.pdf; istniejacego pliku nie nadpisuje (kolejne wersje: _2, _3...)."""
     db.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     path, n = db.OUTPUT_DIR / f"{name}.{ext}", 2
     while path.exists():

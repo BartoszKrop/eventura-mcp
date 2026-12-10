@@ -32,5 +32,5 @@ Dodatkowo: sprzedaż alkoholu (zezwolenie gminy) i muzyka (opłaty za publiczne 
 
 ## 4. Dane osobowe
 1. Przetwarzamy wyłącznie służbowe dane osoby kontaktowej klienta B2B (imię, nazwisko, służbowy e-mail i telefon). Nie przetwarzamy PESEL ani danych uczestników.
-2. Do modelu językowego trafia wyłącznie pseudonim kontaktu (np. CU42). Prawdziwe dane są wstawiane lokalnie dopiero przy generowaniu PDF.
+2. Do modelu językowego trafia wyłącznie pseudonim kontaktu (np. C42). Prawdziwe dane są wstawiane lokalnie dopiero przy generowaniu PDF.
 3. Sprostowanie i usunięcie danych kontaktu odbywa się w rejestrze kontaktów, nie w modelu.

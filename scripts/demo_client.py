@@ -50,7 +50,7 @@ async def main() -> None:
                 await session.call_tool(
                     "export_event_offer",
                     {"offer_data": {"venue_id": "V-KRK-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-                                    "discount": 0, "contact": "CU42", "event_name": "Konferencja GreenEnergy 2027"}, "format": "pdf"},
+                                    "discount": 0, "contact": "C42", "event_name": "Konferencja GreenEnergy 2027"}, "format": "pdf"},
                 ),
             )
             show(
@@ -58,7 +58,7 @@ async def main() -> None:
                 await session.call_tool(
                     "export_event_offer",
                     {"offer_data": {"venue_id": "V-KRK-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-                                    "discount": 15, "contact": "CU42"}, "format": "pdf"},
+                                    "discount": 15, "contact": "C42"}, "format": "pdf"},
                 ),
             )
             contact = await session.read_resource("contacts://42")

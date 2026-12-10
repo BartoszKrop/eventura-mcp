@@ -1,4 +1,4 @@
-"""Tokeny CUn (firma) i COn (osoba kontaktowa), osoby z contact_persons: pseudonimizacja maila, PDF, brak wycieku do modelu."""
+"""Tokeny Cn (firma) i COn (osoba kontaktowa), osoby z contact_persons: pseudonimizacja maila, PDF, brak wycieku do modelu."""
 import json
 from contextlib import closing
 
@@ -36,9 +36,9 @@ def _offer(token, **over):
 
 def test_token_formats():
     tok = _new_firm()
-    assert tok.startswith("CU") and core.person_token(7) == "CO7"
+    assert tok.startswith("C") and not tok.startswith("CO") and core.person_token(7) == "CO7"
     assert core.parse_contact_token(tok.lower()) == core.parse_contact_token(tok)
-    for bad in ("C5", "CO5", "5"):
+    for bad in ("CO5", "COT5", "5"):
         with pytest.raises(ToolInputError):
             core.parse_contact_token(bad)
 

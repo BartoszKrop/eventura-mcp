@@ -51,7 +51,7 @@ INSERT INTO inquiries
   (inquiry_id, contact_id, city, guests_count, catering_tier, tech_package,
    discount, event_date, created_at, suggested_venue_id)
 SELECT
-  'CU' || c.contact_id || '_' || q.nr,
+  'C' || c.contact_id || '_' || q.nr,
   c.contact_id,
   q.city, q.guests_count, q.catering_tier, q.tech_package, q.discount, q.event_date,
   to_char((NOW() - (q.days_ago || ' days')::interval) AT TIME ZONE 'UTC',

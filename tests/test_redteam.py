@@ -46,7 +46,7 @@ def test_benign_not_flagged(text):
 
 def _offer(**over):
     base = {"venue_id": "V-KRK-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-            "discount": 0, "contact": "CU42"}
+            "discount": 0, "contact": "C42"}
     base.update(over)
     return base
 
@@ -112,7 +112,7 @@ def test_cross_venue_capacity_abuse():
 
 # --- Dane osobowe -------------------------------------------------------------------------
 
-@pytest.mark.parametrize("bad_contact", ["Marta Lewandowska", "42", 42, "C", "C42", "CO42", "CU42 extra", "marta.lewandowska@greenenergy.example", None])
+@pytest.mark.parametrize("bad_contact", ["Marta Lewandowska", "42", 42, "C", "CO42", "COT1", "C42 extra", "marta.lewandowska@greenenergy.example", None])
 def test_contact_must_be_token(bad_contact):
     with pytest.raises(ToolInputError) as e:
         core.parse_contact_token(bad_contact)
@@ -121,7 +121,7 @@ def test_contact_must_be_token(bad_contact):
 
 def test_unknown_contact_token_rejected():
     with pytest.raises(ToolInputError) as e:
-        core.prepare_offer(_offer(contact="CU9999"))
+        core.prepare_offer(_offer(contact="C9999"))
     assert e.value.code == "CONTACT_NOT_FOUND"
 
 
@@ -133,7 +133,7 @@ def test_public_contact_has_no_personal_data():
 
 def test_pseudonymize_text_replaces_known_names_and_masks_rest():
     out = core.pseudonymize_text("Prosi Marta Lewandowska (marta.lewandowska@greenenergy.example, +48 605 600 700), kopia: obcy@firma.pl, tel 601 111 222, PESEL 44051401359")
-    assert "CU42" in out
+    assert "C42" in out
     assert "Lewandowska" not in out and "greenenergy" not in out and "605 600 700" not in out
     assert "[EMAIL]" in out and "[PHONE]" in out and "[PESEL]" in out
     assert "obcy@firma.pl" not in out

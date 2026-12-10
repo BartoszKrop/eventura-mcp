@@ -1,4 +1,4 @@
-"""Zeruje numeracje firm: nastepna firma dostanie contact_id = 1 (token CU1).
+"""Zeruje numeracje firm: nastepna firma dostanie contact_id = 1 (token C1).
 
 Uzycie (z folderu projektu, wymaga administratorskiego DATABASE_URL w .env):
   uv run python scripts/reset_numbering.py            # tylko sprawdza stan, niczego nie zmienia
@@ -73,7 +73,7 @@ def main(argv: list[str]) -> int:
                     con.execute(f"SELECT setval(pg_get_serial_sequence('{t}', 'id'), 1, false)")
         con.commit()
         nxt = con.scalar("SELECT COALESCE(MAX(contact_id), 0) + 1 FROM contacts")
-    print(f"\nOK: nastepna firma dostanie contact_id = {nxt} (token CU{nxt}).")
+    print(f"\nOK: nastepna firma dostanie contact_id = {nxt} (token C{nxt}).")
     return 0
 
 

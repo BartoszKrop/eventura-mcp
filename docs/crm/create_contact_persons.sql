@@ -26,4 +26,4 @@ CREATE POLICY "crm_full_access" ON contact_persons
   WITH CHECK (true);
 
 -- WAŻNE: nie dodawać do żadnego narzędzia MCP zwracania tej tabeli!
--- Model AI widzi wyłącznie contacts.contact_id (token firmy CUn), contacts.company i tokeny osób COn (id z tej tabeli) w pseudonimizowanym tekście.
+-- Model AI widzi wyłącznie contacts.contact_id (token firmy Cn), contacts.company i tokeny osób COn (id z tej tabeli) w pseudonimizowanym tekście.
