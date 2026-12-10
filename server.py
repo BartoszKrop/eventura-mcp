@@ -29,8 +29,9 @@ mcp = MCPServer(
         "zapytan lub ofert, wypisz opcje z datami zapisu i zapytaj, o ktora chodzi, zanim cokolwiek policzysz. Nowa firme z maila "
         "najpierw sprawdz find_company, zeby nie tworzyc duplikatow. "
         "Regulamin, cennik, warunki wspolpracy i katalog sal czytasz narzedziem get_reference_documents (zasoby policy:// itd. sa tylko dla czlowieka). "
-        "Rezerwacje sal: create_booking zapisuje sale w kalendarzu (sala przestaje byc dostepna w tym dniu), ale TYLKO dla zapytania, do ktorego "
-        "wygenerowano juz umowe (export_contract); bez umowy narzedzie odmawia. Sale i termin bierze z umowy, nie ustalasz ich sam. "
+        "Rezerwacje sal: export_contract sam zaklada wstepna blokade sali (hold, w CRM klepsydra: umowa czeka na podpis). create_booking potwierdza "
+        "rezerwacje (confirmed, zielony znacznik) po podpisaniu umowy, TYLKO dla zapytania z wygenerowana umowa; bez umowy narzedzie odmawia. "
+        "Sale i termin bierze z umowy, nie ustalasz ich sam. "
         "Do porownania sal uzyj compare_venues, do sprawdzenia terminu check_venue_availability, a do pytania 'ile rabatu mozna dac' max_allowed_discount. "
         "Nie obliczaj cen samodzielnie: uzywaj narzedzi. Sam nie przyznajesz wyjatkow od regulaminu: gdy narzedzie zglasza "
         "blokade, poinformuj handlowca, ze wymagana jest zgoda managera (lub dzialu prawnego przy umowie). Gdy handlowiec powie, ze zgode wydal manager, dzial prawny "
@@ -91,7 +92,7 @@ def _safe_args(kwargs: dict) -> dict:
 @mcp.tool()
 @guarded("search_venues")
 def search_venues(city: str, guests_count: int, event_date: str | None = None) -> dict:
-    """Wyszukuje sale i stawki w bazie SQLite dla podanego miasta i liczby gości.
+    """Wyszukuje sale i stawki w bazie (Supabase/Postgres, awaryjnie lokalny SQLite) dla podanego miasta i liczby gości.
 
     Zwraca do 10 sal posortowanych od najtańszej (orientacyjny koszt własny sali, netto, PLN).
     Jeśli podano datę wydarzenia, pomija sale zajęte tego dnia i wymienia je w polu unavailable_on_date.
@@ -238,6 +239,8 @@ def export_contract(offer_data: OfferData) -> dict:
     output/). Brakujace dane to kropki do recznego wypelnienia. Niczego nie wysyla. Przy blokadzie (rabat > 10%
     lub marza < 20%) wymaga zgody managera, a przy netto > 100 000 PLN takze weryfikacji prawnej (LEGAL_REVIEW_REQUIRED); obie zgody
     rejestruje register_approval po oswiadczeniu handlowca i bez nich umowa nie powstaje.
+    Gdy umowa ma numer zapytania i date wydarzenia, sala dostaje wstepna blokade (hold, wynik w polu booking_hold): termin jest
+    zajety dla innych, ale niepotwierdzony, dopoki handlowiec nie potwierdzi podpisu (create_booking).
 
     Args:
         offer_data: Parametry oferty, do ktorej powstaje umowa.
@@ -246,23 +249,25 @@ def export_contract(offer_data: OfferData) -> dict:
     file_info = documents.write_contract(prep)
     core.record_export(prep, file_info, "contract")
     result = core.summarize_offer_for_model(prep, [file_info])
-    result["next_step"] = "Projekt zapisany lokalnie, nic nie wyslano. Handlowiec sprawdza go i uzupelnia puste pola."
+    result["booking_hold"] = core.hold_for_contract(prep)
+    result["next_step"] = ("Projekt zapisany lokalnie, nic nie wyslano. Handlowiec sprawdza go i uzupelnia puste pola. "
+                           "Sala jest wstepnie zablokowana (hold) do podpisu; po podpisaniu klienta rezerwacje potwierdza create_booking.")
     return result
 
 
 @mcp.tool()
 @guarded("create_booking")
-def create_booking(inquiry_id: str, status: Literal["confirmed", "hold"] = "confirmed") -> dict:
-    """Tworzy rezerwacje sali w kalendarzu (baza), tak ze sala jest zajeta w terminie wydarzenia (search_venues i
-    check_venue_availability pokaza ja jako niedostepna). Dziala TYLKO dla zapytania, do ktorego wygenerowano juz umowe
-    (export_contract): bez umowy zwraca CONTRACT_REQUIRED. Sale i date serwer bierze z ostatniej umowy do tego zapytania.
-    Nigdy nie nadpisuje istniejacej rezerwacji (zajety termin = VENUE_UNAVAILABLE). Wywoluj dopiero na prosbe handlowca.
+def create_booking(inquiry_id: str) -> dict:
+    """Potwierdza rezerwacje sali w kalendarzu (status confirmed, w CRM zielony znacznik) po podpisaniu umowy przez klienta.
+    Dziala TYLKO dla zapytania, do ktorego wygenerowano juz umowe (export_contract): bez umowy zwraca CONTRACT_REQUIRED.
+    Sale i date serwer bierze z ostatniej umowy do tego zapytania. Wstepna blokada (hold) zalozona przy umowie zamienia sie
+    w potwierdzona. Nigdy nie nadpisuje cudzej rezerwacji (zajety termin = VENUE_UNAVAILABLE). Wywoluj dopiero na prosbe
+    handlowca, ktory potwierdza, ze umowa jest podpisana.
 
     Args:
         inquiry_id: Numer zapytania Cn_m, np. "C42_1" (to samo, do ktorego powstala umowa).
-        status: "confirmed" (rezerwacja potwierdzona, domyslnie) albo "hold" (wstepna), tylko gdy handlowiec o to poprosi.
     """
-    return core.create_booking(inquiry_id, status)
+    return core.create_booking(inquiry_id)
 
 
 @mcp.tool()
@@ -425,7 +430,7 @@ def resource_pricing() -> str:
     return json.dumps(db.load_pricing(), ensure_ascii=False, indent=2)
 
 
-@mcp.resource("venues://catalog", name="katalog_sal", description="Katalog wszystkich sal (baza SQLite)", mime_type="application/json")
+@mcp.resource("venues://catalog", name="katalog_sal", description="Katalog wszystkich sal (baza Supabase/Postgres)", mime_type="application/json")
 def resource_venues() -> str:
     return json.dumps(db.list_venues(), ensure_ascii=False, indent=2)
 
@@ -484,7 +489,6 @@ A_TECHNIKA = Annotated[str, _P("brak / podstawowe / pełne / hybrydowe")]
 A_RABAT = Annotated[str, _P("w %, np. 10")]
 A_MAIL = Annotated[str, _P("wklej treść maila")]
 A_WYMAGANIA = Annotated[str, _P("np. klimatyczna sala, blisko centrum")]
-A_REZERWACJA = Annotated[str, _P("potwierdzona (domyślnie) / wstępna")]
 
 _TIERS = {"podstawowy": "basic", "podstawowa": "basic", "basic": "basic", "standardowy": "standard", "standardowa": "standard",
           "standard": "standard", "premium": "premium"}
@@ -766,28 +770,28 @@ def prompt_prepare_contract(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "",
 
 1. Parametry musza byc zgodne z oferta. Tu NIE zmieniaj sali na inna: jesli sali, liczby gosci, cateringu lub wsparcia technicznego brak, wypisz brak i nie generuj umowy. Brak rabatu w obu zrodlach oznacza oferte bez rabatu (nie przekazuj pola discount).
 2. Wywolaj export_contract (z event_date i inquiry_id, jesli sa) oraz z `description`: 2-3 zdania po polsku o przedmiocie umowy (rodzaj wydarzenia i zakres), tylko na podstawie bloku DANE i ustalen z handlowcem, bez danych osobowych i bez wymyslania.
-3. Przy MANAGER_APPROVAL_REQUIRED (zgoda managera) albo LEGAL_REVIEW_REQUIRED (weryfikacja prawna przy netto > 100 000 PLN) umowa NIE powstaje: wytlumacz to prostymi slowami, powiedz, czyja zgoda jest potrzebna, i zapytaj, czy ja uzyskano. Gdy handlowiec napisze, ze zgoda jest (np. "szef zatwierdzil", "prawnik ok"), od razu wywolaj register_approval (offer_id z komunikatu) i ponow export_contract bez dalszych pytan.
+3. Po udanym eksporcie sprawdz pole booking_hold: gdy held=true, powiedz, ze sala jest wstepnie zablokowana na ten termin (hold, w CRM klepsydra) do podpisu klienta i ze potwierdzi ja procedura utworz_rezerwacje; gdy held=false, podaj powod z pola reason.
+4. Przy MANAGER_APPROVAL_REQUIRED (zgoda managera) albo LEGAL_REVIEW_REQUIRED (weryfikacja prawna przy netto > 100 000 PLN) umowa NIE powstaje: wytlumacz to prostymi slowami, powiedz, czyja zgoda jest potrzebna, i zapytaj, czy ja uzyskano. Gdy handlowiec napisze, ze zgoda jest (np. "szef zatwierdzil", "prawnik ok"), od razu wywolaj register_approval (offer_id z komunikatu) i ponow export_contract bez dalszych pytan.
 
-{_footer("Umowa: <sala (venue_id)> · <data> · <liczba gości> gości · catering <podstawowy/standardowy/premium> · wsparcie techniczne <brak/podstawowe/pełne/hybrydowe> · rabat <X%>" + chr(10) + "Plik: <ścieżka albo nie wygenerowano (powód)> · oferta <OFR albo brak> · status <wygenerowana / BLOKADA: zgoda managera / BLOKADA: weryfikacja prawna>", contact_v, iid)}"""
+{_footer("Umowa: <sala (venue_id)> · <data> · <liczba gości> gości · catering <podstawowy/standardowy/premium> · wsparcie techniczne <brak/podstawowe/pełne/hybrydowe> · rabat <X%>" + chr(10) + "Plik: <ścieżka albo nie wygenerowano (powód)> · oferta <OFR albo brak> · status <wygenerowana / BLOKADA: zgoda managera / BLOKADA: weryfikacja prawna>" + chr(10) + "Sala: <wstępnie zablokowana (hold) na <data> / nie zablokowano (powód z booking_hold)>", contact_v, iid)}"""
 
 
-@mcp.prompt(name="utworz_rezerwacje", description="Rezerwacja sali w kalendarzu po wygenerowaniu umowy (wystarczy numer zapytania lub nazwa firmy; bez umowy rezerwacja nie powstanie)")
-def prompt_create_booking(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", rezerwacja: A_REZERWACJA = "", id_firmy: A_ID_FIRMY = "") -> str:
+@mcp.prompt(name="utworz_rezerwacje", description="Potwierdzenie rezerwacji sali po podpisaniu umowy (wystarczy numer zapytania lub nazwa firmy; bez wygenerowanej umowy rezerwacja nie powstanie)")
+def prompt_create_booking(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_firmy: A_ID_FIRMY = "") -> str:
     inquiry_id, company, contact = id_zapytania, firma, id_firmy
-    booking_status = "hold" if (rezerwacja or "").strip().lower().startswith(("wst", "hold")) else "confirmed"
     data, contact_v, iid = _resolve(inquiry_id, contact, locals(), fields=[("event_date", "Data zapytania", "event_date")])
-    return f"""Utworz rezerwacje sali w kalendarzu dla klienta {contact_v or MISSING}. To zapis w bazie widoczny dla calego zespolu, wiec rob go dokladnie raz i tylko dla wskazanego zapytania. Niczego nie wysylaj.
+    return f"""Potwierdz rezerwacje sali w kalendarzu dla klienta {contact_v or MISSING}: handlowiec uruchamiajac te procedure oswiadcza, ze klient podpisal umowe. To zapis w bazie widoczny dla calego zespolu, wiec rob go dokladnie raz i tylko dla wskazanego zapytania. Niczego nie wysylaj.
 {data}
 
 {COMMON_RULES}
 
 1. Rezerwacja dotyczy zapytania {iid or MISSING}. Gdy numeru zapytania brak, popros o niego (albo o nazwe firmy) i nie wywoluj zadnych narzedzi.
-2. Wywolaj create_booking z inquiry_id={iid or MISSING} i status={booking_status}. Sale i termin serwer bierze z wygenerowanej umowy; nie podajesz ich sam i nie szukasz innych.
+2. Wywolaj create_booking z inquiry_id={iid or MISSING}. Sale i termin serwer bierze z wygenerowanej umowy; nie podajesz ich sam i nie szukasz innych.
 3. Rezerwacja jest mozliwa tylko PO wygenerowaniu umowy do tego zapytania. Przy CONTRACT_REQUIRED wytlumacz to prostymi slowami i zapytaj, czy uruchomic przygotuj_umowe; rezerwacji nie twórz w zaden inny sposob. Przy CONTRACT_VENUE_UNKNOWN lub EVENT_DATE_MISSING podaj, czego brakuje, i zaproponuj ponowne wygenerowanie umowy.
 4. Przy VENUE_UNAVAILABLE termin zajal ktos inny: powiedz to i zapytaj, czy uruchomic alternatywna_sala. Niczego nie nadpisuj.
-5. Po sukcesie potwierdz wlasnymi slowami: sala, data, rodzaj rezerwacji (potwierdzona / wstepna) i ze od teraz sala jest niedostepna w tym dniu. Jesli rezerwacja jest wstepna, przypomnij, ze trzeba ja potem potwierdzic.
+5. Po sukcesie potwierdz wlasnymi slowami: sala, data i ze rezerwacja jest potwierdzona (z wstepnej blokady zrobila sie pelna rezerwacja, w CRM zielony znacznik). Gdy wynik ma already_confirmed, powiedz, ze byla juz potwierdzona wczesniej.
 
-{_footer("Rezerwacja: <sala (venue_id)> · <data> · <potwierdzona / wstępna / nie utworzono (powód)>" + chr(10) + "Umowa: <plik umowy z wyniku narzędzia albo brak>", contact_v, iid)}"""
+{_footer("Rezerwacja: <sala (venue_id)> · <data> · <potwierdzona / nie potwierdzono (powód)>" + chr(10) + "Umowa: <plik umowy z wyniku narzędzia albo brak>", contact_v, iid)}"""
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ Zasady:
   zamieniane na `%s`,
 - dane biznesowe i kontakty czytane przez polaczenie TYLKO DO ODCZYTU (SQLite: mode=ro, Postgres: read_only),
 - zapis z poziomu serwera MCP: log audytowy, zapytania, kontakty (bez danych osobowych), rejestr wygenerowanych
-  dokumentow, zgody (register_approval) i rezerwacje sal (create_booking, dopiero po wygenerowaniu umowy).
+  dokumentow, zgody (register_approval) i rezerwacje sal (wstepna blokada przy umowie, potwierdzenie przez create_booking).
 
 Przelacznik: DATABASE_URL ustawione (zmienna srodowiskowa albo plik .env) -> Postgres; brak -> SQLite w data/eventura.db.
 Haslo do bazy jest tylko w .env / konfiguracji Claude Desktop, nigdy w repozytorium.
@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS bookings (
     venue_id TEXT NOT NULL,
     event_date TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('confirmed', 'hold')),
+    inquiry_id TEXT,
     UNIQUE (venue_id, event_date)
 );
 CREATE TABLE IF NOT EXISTS contacts (
@@ -223,7 +224,7 @@ def _sqlite_needs_migration(con: sqlite3.Connection) -> bool:
         return True
     if not {"company_key", "email_domain"} <= set(cols("contacts")):
         return True
-    if "venue_id" not in cols("offers"):
+    if "venue_id" not in cols("offers") or "inquiry_id" not in cols("bookings"):
         return True
     inq = cols("inquiries")
     if not {"suggested_venue_id", "outdoor", "sells_alcohol", "music"} <= set(inq):
@@ -249,6 +250,8 @@ def _migrate_sqlite(con: sqlite3.Connection) -> None:
 
     if "venue_id" not in cols("offers"):  # sala z umowy: potrzebna do utworzenia rezerwacji (create_booking)
         con.execute("ALTER TABLE offers ADD COLUMN venue_id TEXT")
+    if "inquiry_id" not in cols("bookings"):  # czyja to rezerwacja (wstepna blokada z umowy, potem potwierdzenie)
+        con.execute("ALTER TABLE bookings ADD COLUMN inquiry_id TEXT")
 
     inq = cols("inquiries")
     for name, typ in (("suggested_venue_id", "TEXT"), ("outdoor", "INTEGER"), ("sells_alcohol", "INTEGER"), ("music", "INTEGER")):
@@ -386,8 +389,8 @@ def booked_dates(venue_id: str, start: str, end: str) -> set[str]:
 
 
 def add_booking(venue_id: str, day: str, status: str = "confirmed") -> None:
-    """Operacja administracyjna (scripts/book_venue.py): nadpisuje status istniejacego wpisu. Agent uzywa
-    create_booking_if_free (narzedzie create_booking), ktore nigdy niczego nie nadpisuje."""
+    """Operacja administracyjna (scripts/book_venue.py): nadpisuje status istniejacego wpisu. Agent uzywa hold_booking
+    (przy umowie) i confirm_booking (narzedzie create_booking), ktore nigdy nie nadpisuja cudzych wpisow."""
     with closing(_rw()) as con:
         con.execute(
             "INSERT INTO bookings (venue_id, event_date, status) VALUES (?,?,?) "
@@ -397,16 +400,64 @@ def add_booking(venue_id: str, day: str, status: str = "confirmed") -> None:
         con.commit()
 
 
-def create_booking_if_free(venue_id: str, day: str, status: str = "confirmed") -> bool:
-    """Wstawia rezerwacje tylko wtedy, gdy sala jest wolna (True). Gdy termin jest juz zajety, nic nie zmienia (False):
-    ON CONFLICT DO NOTHING jest atomowe, wiec dwie rownoczesne proby nie nadpisza sie nawzajem."""
+def booking_owner(venue_id: str, day: str) -> str | None:
+    """Numer zapytania, ktore zajelo sale w tym dniu (None: wolna, wpis reczny administratora albo starsza baza bez kolumny)."""
+    try:
+        with closing(_ro()) as con:
+            return con.scalar("SELECT inquiry_id FROM bookings WHERE venue_id = ? AND event_date = ?", (venue_id, day))
+    except DatabaseUnavailable:
+        raise
+    except Exception:  # starsza wspolna baza bez kolumny inquiry_id: dostepnosc dziala dalej, tylko bez rozpoznania wlasciciela
+        return None
+
+
+def hold_booking(venue_id: str, day: str, inquiry_id: str) -> str:
+    """Wstepna blokada sali (status hold) dla zapytania, do ktorego powstala umowa (czeka na podpis klienta).
+    Zwraca: 'created' (nowy wpis), 'moved' (wczesniejsza wstepna blokada tego zapytania przeniesiona na nowa sale/date),
+    'kept' (to zapytanie juz ma ten termin: hold lub potwierdzony) albo 'unavailable' (zajmuje go kto inny; nic nie zmieniono)."""
     with closing(_rw()) as con:
+        slot = con.row("SELECT status, inquiry_id FROM bookings WHERE venue_id = ? AND event_date = ?", (venue_id, day))
+        if slot is not None:
+            return "kept" if slot["inquiry_id"] == inquiry_id else "unavailable"
+        own = con.row("SELECT venue_id, event_date FROM bookings WHERE inquiry_id = ? AND status = 'hold'", (inquiry_id,))
+        if own is not None:   # tylko wlasna wstepna blokada: potwierdzonych i cudzych wpisow nie ruszamy
+            cur = con.execute(
+                "UPDATE bookings SET venue_id = ?, event_date = ? WHERE inquiry_id = ? AND status = 'hold' AND venue_id = ? AND event_date = ?",
+                (venue_id, day, inquiry_id, own["venue_id"], own["event_date"]),
+            )
+            con.commit()
+            return "moved" if cur.rowcount > 0 else "unavailable"
         cur = con.execute(
-            "INSERT INTO bookings (venue_id, event_date, status) VALUES (?,?,?) ON CONFLICT (venue_id, event_date) DO NOTHING",
-            (venue_id, day, status),
+            "INSERT INTO bookings (venue_id, event_date, status, inquiry_id) VALUES (?,?,'hold',?) ON CONFLICT (venue_id, event_date) DO NOTHING",
+            (venue_id, day, inquiry_id),
         )
         con.commit()
-        return cur.rowcount > 0
+        return "created" if cur.rowcount > 0 else "unavailable"
+
+
+def confirm_booking(venue_id: str, day: str, inquiry_id: str) -> str:
+    """Potwierdza rezerwacje (status confirmed) po podpisaniu umowy. Zwraca: 'confirmed' (wstepna blokada tego zapytania
+    zamieniona na potwierdzona albo nowy wpis), 'already_confirmed' albo 'unavailable' (termin zajmuje kto inny).
+    Nigdy nie nadpisuje cudzych ani recznych wpisow."""
+    with closing(_rw()) as con:
+        slot = con.row("SELECT status, inquiry_id FROM bookings WHERE venue_id = ? AND event_date = ?", (venue_id, day))
+        if slot is not None:
+            if slot["inquiry_id"] != inquiry_id:
+                return "unavailable"
+            if slot["status"] == "confirmed":
+                return "already_confirmed"
+            con.execute(
+                "UPDATE bookings SET status = 'confirmed' WHERE venue_id = ? AND event_date = ? AND inquiry_id = ? AND status = 'hold'",
+                (venue_id, day, inquiry_id),
+            )
+            con.commit()
+            return "confirmed"
+        cur = con.execute(
+            "INSERT INTO bookings (venue_id, event_date, status, inquiry_id) VALUES (?,?,'confirmed',?) ON CONFLICT (venue_id, event_date) DO NOTHING",
+            (venue_id, day, inquiry_id),
+        )
+        con.commit()
+        return "confirmed" if cur.rowcount > 0 else "unavailable"
 
 
 def remove_booking(venue_id: str, day: str) -> bool:

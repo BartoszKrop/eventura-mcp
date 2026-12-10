@@ -509,33 +509,41 @@ def test_prompt_accepts_polish_date_format():
     assert "[event_date]: 2027-05-15" in _run(_session_calls(calls))
 
 
-def test_booking_flow_over_protocol_requires_contract_first():
+def test_booking_flow_over_protocol_hold_on_contract_then_confirmed():
     day = "2027-05-15"
     offer = {"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic", "contact": "C42",
              "event_date": day}
+
+    async def avail(s):
+        return json.loads(_text(await s.call_tool("check_venue_availability", {"venue_id": "V-WAW-01", "event_date": day})))
 
     async def calls(s):
         iid = json.loads(_text(await s.call_tool("save_inquiry", {"contact": "C42", "city": "Warszawa", "guests_count": 80,
                                                                   "event_date": day, "suggested_venue_id": "V-WAW-01"})))["inquiry_id"]
         offer["inquiry_id"] = iid
         early = await s.call_tool("create_booking", {"inquiry_id": iid})
-        free_before = json.loads(_text(await s.call_tool("check_venue_availability", {"venue_id": "V-WAW-01", "event_date": day})))
         await s.call_tool("export_event_offer", {"offer_data": offer})
         still = await s.call_tool("create_booking", {"inquiry_id": iid})        # sama oferta nie wystarcza
-        await s.call_tool("export_contract", {"offer_data": offer})
+        free_before = await avail(s)
+        contract = await s.call_tool("export_contract", {"offer_data": offer})
+        held = await avail(s)                                                   # umowa = wstepna blokada
         booked = await s.call_tool("create_booking", {"inquiry_id": iid})
-        free_after = json.loads(_text(await s.call_tool("check_venue_availability", {"venue_id": "V-WAW-01", "event_date": day})))
-        again = await s.call_tool("create_booking", {"inquiry_id": iid})
-        prompt = (await s.get_prompt("utworz_rezerwacje", {"id_zapytania": iid, "rezerwacja": "wstępna"})).messages[0].content.text
-        return iid, early, free_before, still, booked, free_after, again, prompt
+        confirmed = await avail(s)
+        again = await s.call_tool("export_contract", {"offer_data": offer})    # wersja _2 po rezerwacji dziala
+        prompt = (await s.get_prompt("utworz_rezerwacje", {"id_zapytania": iid})).messages[0].content.text
+        return iid, early, still, free_before, contract, held, booked, confirmed, again, prompt
 
-    iid, early, free_before, still, booked, free_after, again, prompt = _run(_session_calls(calls))
+    iid, early, still, free_before, contract, held, booked, confirmed, again, prompt = _run(_session_calls(calls))
     assert early.is_error and "CONTRACT_REQUIRED" in _text(early) and still.is_error and "CONTRACT_REQUIRED" in _text(still)
     assert free_before["available"] is True
-    assert not booked.is_error and json.loads(_text(booked))["booked"] is True
-    assert free_after["available"] is False
-    assert again.is_error and "VENUE_UNAVAILABLE" in _text(again)
-    assert f"inquiry_id={iid} i status=hold" in prompt and "create_booking" in prompt and f"Zapytanie: {iid}" in prompt
+    c = json.loads(_text(contract))
+    assert c["booking_hold"]["held"] is True and c["booking_hold"]["status"] == "hold"
+    assert held["available"] is False and "hold" in held["reason"]
+    b = json.loads(_text(booked))
+    assert not booked.is_error and b["booked"] is True and b["status"] == "confirmed"
+    assert confirmed["available"] is False and "zarezerwowana" in confirmed["reason"]
+    assert not again.is_error
+    assert f"inquiry_id={iid}" in prompt and "create_booking" in prompt and f"Zapytanie: {iid}" in prompt and "status=" not in prompt
 
 
 def test_prompts_flag_problem_lines_with_red_exclamation_only():

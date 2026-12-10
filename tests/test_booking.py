@@ -1,10 +1,10 @@
-"""Rezerwacja sali (create_booking): tylko PO wygenerowaniu umowy, sala i termin z umowy, bez nadpisywania."""
+"""Rezerwacja sali: umowa zaklada wstepna blokade (hold, klepsydra), create_booking potwierdza ja po podpisie (confirmed)."""
 import json
 from contextlib import closing
 
 import pytest
 
-from eventura import core, db
+from eventura import core, db, documents
 from eventura.security import ToolInputError
 
 DAY = "2027-05-15"   # V-WAW-01 jest wolna (w seedzie zajeta 2027-04-10)
@@ -15,20 +15,79 @@ def _inquiry(day=DAY, venue="V-WAW-01") -> str:
     return r["inquiry_id"]
 
 
-def _contract(iid: str, **over):
+def _contract(iid: str, **over) -> dict:
+    """Tak jak narzedzie export_contract: umowa + rejestr + wstepna blokada sali."""
     data = {"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
             "contact": "C42", "inquiry_id": iid, "event_date": DAY}
     data.update(over)
     prep = core.prepare_contract(data)
-    from eventura import documents
-    info = documents.write_contract(prep)
-    core.record_export(prep, info, "contract")
-    return prep
+    core.record_export(prep, documents.write_contract(prep), "contract")
+    return core.hold_for_contract(prep)
 
 
 def _bookings():
     return {(b["venue_id"], b["event_date"]): b["status"] for b in db.list_bookings()}
 
+
+# --- wstepna blokada przy umowie ---------------------------------------------------------------------
+
+def test_contract_puts_a_hold_on_the_venue_and_it_shows_as_unavailable():
+    iid = _inquiry()
+    assert core.check_availability("V-WAW-01", DAY)["available"] is True
+    hold = _contract(iid)
+    assert hold["held"] is True and hold["action"] == "created" and hold["status"] == "hold"
+    assert _bookings()[("V-WAW-01", DAY)] == "hold"
+    assert db.booking_owner("V-WAW-01", DAY) == iid
+    avail = core.check_availability("V-WAW-01", DAY)
+    assert avail["available"] is False and "hold" in avail["reason"]
+    assert "V-WAW-01" not in [v["venue_id"] for v in core.search_venues("Warszawa", 80, DAY)["venues"]]
+
+
+def test_offer_alone_does_not_hold_anything():
+    iid = _inquiry()
+    prep = core.prepare_offer({"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
+                               "contact": "C42", "inquiry_id": iid, "event_date": DAY})
+    core.record_export(prep, documents.write_pdf(prep), "offer")
+    assert ("V-WAW-01", DAY) not in _bookings()
+
+
+def test_regenerating_contract_for_same_inquiry_keeps_the_hold():
+    iid = _inquiry()
+    _contract(iid)
+    again = _contract(iid)                                  # wersja _2 nie blokuje sama siebie
+    assert again["held"] is True and again["action"] == "kept"
+    assert len([k for k in _bookings() if k[0] == "V-WAW-01" and k[1] == DAY]) == 1
+
+
+def test_changing_venue_or_date_moves_own_hold():
+    iid = _inquiry()
+    _contract(iid)
+    moved = _contract(iid, venue_id="V-WAW-02", event_date="2027-07-01")
+    assert moved["action"] == "moved"
+    b = _bookings()
+    assert ("V-WAW-01", DAY) not in b and b[("V-WAW-02", "2027-07-01")] == "hold"
+    assert core.check_availability("V-WAW-01", DAY)["available"] is True          # stara sala znow wolna
+
+
+def test_other_inquiry_cannot_take_a_held_date():
+    first, second = _inquiry(), _inquiry()
+    _contract(first)
+    with pytest.raises(ToolInputError, match="VENUE_UNAVAILABLE"):
+        _contract(second)
+    assert db.booking_owner("V-WAW-01", DAY) == first
+
+
+def test_contract_without_date_or_inquiry_holds_nothing_and_says_why():
+    iid = _inquiry(day=None)
+    assert _contract(iid, event_date=None)["held"] is False
+    prep = core.prepare_contract({"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
+                                  "contact": "C42", "event_date": DAY})
+    h = core.hold_for_contract(prep)
+    assert h["held"] is False and "numeru zapytania" in h["reason"]
+    assert ("V-WAW-01", DAY) not in _bookings()
+
+
+# --- potwierdzenie po podpisie -------------------------------------------------------------------------
 
 def test_booking_refused_without_contract_and_nothing_is_written():
     iid = _inquiry()
@@ -39,28 +98,24 @@ def test_booking_refused_without_contract_and_nothing_is_written():
     assert _bookings() == before
 
 
-def test_offer_alone_is_not_enough():
-    from eventura import documents
-    iid = _inquiry()
-    prep = core.prepare_offer({"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-                               "contact": "C42", "inquiry_id": iid, "event_date": DAY})
-    core.record_export(prep, documents.write_pdf(prep), "offer")
-    with pytest.raises(ToolInputError, match="CONTRACT_REQUIRED|umow"):
-        core.create_booking(iid)
-    assert ("V-WAW-01", DAY) not in _bookings()
-
-
-def test_booking_after_contract_blocks_the_venue_for_everyone():
+def test_booking_turns_hold_into_confirmed():
     iid = _inquiry()
     _contract(iid)
-    assert core.check_availability("V-WAW-01", DAY)["available"] is True
     r = core.create_booking(iid)
-    assert r["booked"] is True and r["venue"]["venue_id"] == "V-WAW-01" and r["event_date"] == DAY and r["status"] == "confirmed"
+    assert r["booked"] is True and r["status"] == "confirmed" and r["already_confirmed"] is False
+    assert (r["venue"]["venue_id"], r["event_date"]) == ("V-WAW-01", DAY)
     assert _bookings()[("V-WAW-01", DAY)] == "confirmed"
-    assert core.check_availability("V-WAW-01", DAY)["available"] is False
-    found = core.search_venues("Warszawa", 80, DAY)
-    assert "V-WAW-01" not in [v["venue_id"] for v in found["venues"]]
-    assert "V-WAW-01" in json.dumps(found["unavailable_on_date"])
+    assert "zarezerwowana" in core.check_availability("V-WAW-01", DAY)["reason"]
+    assert core.create_booking(iid)["already_confirmed"] is True            # drugi raz nic nie psuje
+    assert len(db.list_bookings()) == 13                                       # 12 z seeda + 1
+
+
+def test_confirmed_booking_does_not_block_regenerating_contract_for_same_inquiry():
+    iid = _inquiry()
+    _contract(iid)
+    core.create_booking(iid)
+    assert _contract(iid)["action"] == "kept"
+    assert _bookings()[("V-WAW-01", DAY)] == "confirmed"
 
 
 def test_venue_and_date_come_from_contract_not_from_inquiry():
@@ -77,25 +132,28 @@ def test_latest_contract_wins():
     _contract(iid, venue_id="V-WAW-02", event_date="2027-07-01")
     r = core.create_booking(iid)
     assert (r["venue"]["venue_id"], r["event_date"]) == ("V-WAW-02", "2027-07-01")
+    assert _bookings()[("V-WAW-02", "2027-07-01")] == "confirmed"
 
 
-def test_hold_status_and_no_overwrite():
+def test_booking_without_hold_inserts_confirmed_when_slot_is_free():
     iid = _inquiry()
     _contract(iid)
-    assert core.create_booking(iid, "hold")["status"] == "hold"
-    with pytest.raises(ToolInputError, match="VENUE_UNAVAILABLE"):
-        core.create_booking(iid, "confirmed")
-    assert _bookings()[("V-WAW-01", DAY)] == "hold"          # druga proba niczego nie zmienila
+    with closing(db._rw()) as con:                            # np. blokada nie zapisala sie przy umowie
+        con.execute("DELETE FROM bookings WHERE inquiry_id = ?", (iid,))
+        con.commit()
+    assert core.create_booking(iid)["status"] == "confirmed"
+    assert _bookings()[("V-WAW-01", DAY)] == "confirmed"
 
 
-def test_second_inquiry_cannot_take_booked_date():
-    first, second = _inquiry(), _inquiry()
-    _contract(first)
-    # umowa do drugiego zapytania powstala, zanim pierwsze zarezerwowalo sale
-    _contract(second)
-    core.create_booking(first)
+def test_never_overwrites_someone_elses_booking():
+    iid = _inquiry()
+    _contract(iid)
+    db.remove_booking("V-WAW-01", DAY)
+    db.add_booking("V-WAW-01", DAY, "hold")                  # reczny wpis administratora (bez zapytania)
     with pytest.raises(ToolInputError, match="VENUE_UNAVAILABLE"):
-        core.create_booking(second)
+        core.create_booking(iid)
+    assert _bookings()[("V-WAW-01", DAY)] == "hold" and db.booking_owner("V-WAW-01", DAY) is None
+    assert db.hold_booking("V-WAW-01", DAY, iid) == "unavailable"
 
 
 def test_booking_requires_date():
@@ -121,25 +179,23 @@ def test_bad_inquiry_id_rejected(value):
         core.create_booking(value)
 
 
-def test_unknown_inquiry_and_bad_status():
+def test_unknown_inquiry():
     with pytest.raises(ToolInputError, match="INQUIRY_NOT_FOUND"):
         core.create_booking("C42_999")
-    iid = _inquiry()
-    _contract(iid)
-    with pytest.raises(ToolInputError):
-        core.create_booking(iid, "paid")
-    assert ("V-WAW-01", DAY) not in _bookings()
 
 
-def test_sqlite_migration_adds_venue_id_to_old_offers_table(tmp_path, monkeypatch):
+def test_sqlite_migration_adds_new_columns_to_old_tables(tmp_path, monkeypatch):
     import sqlite3
     path = tmp_path / "old.db"
+    old = (db.SCHEMA.replace("    venue_id TEXT,\n    created_at TEXT NOT NULL\n);", "    created_at TEXT NOT NULL\n);")
+           .replace("    inquiry_id TEXT,\n    UNIQUE (venue_id, event_date)", "    UNIQUE (venue_id, event_date)"))
     with sqlite3.connect(path) as con:
-        con.executescript(db.SCHEMA.replace("    venue_id TEXT,\n    created_at TEXT NOT NULL\n);", "    created_at TEXT NOT NULL\n);"))
+        con.executescript(old)
     monkeypatch.setattr(db, "DB_PATH", path)
     with sqlite3.connect(path) as probe:
         assert db._sqlite_needs_migration(probe) is True
     db._sqlite_connect(True).close()
     with sqlite3.connect(path) as probe:
         assert "venue_id" in {r[1] for r in probe.execute("PRAGMA table_info(offers)")}
+        assert "inquiry_id" in {r[1] for r in probe.execute("PRAGMA table_info(bookings)")}
         assert db._sqlite_needs_migration(probe) is False

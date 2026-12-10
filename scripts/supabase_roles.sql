@@ -11,6 +11,8 @@ END $$;
 
 -- sala z umowy (potrzebna do create_booking); dla bazy zalozonej przed ta zmiana. Seed od zera tworzy kolumne sam.
 ALTER TABLE offers ADD COLUMN IF NOT EXISTS venue_id TEXT;
+-- czyja to rezerwacja (wstepna blokada z umowy, potem potwierdzenie po podpisie)
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS inquiry_id TEXT;
 
 GRANT USAGE ON SCHEMA public TO eventura_app;
 
@@ -20,10 +22,10 @@ GRANT SELECT ON venues, bookings, contacts, approvals, inquiries, offers, audit_
 -- zapis: zapytania, nowe kontakty (bez danych osobowych), rejestr ofert, log audytowy
 GRANT INSERT, UPDATE ON inquiries TO eventura_app;
 GRANT INSERT ON contacts, offers, audit_log, approvals TO eventura_app;
--- rezerwacje sal: tylko INSERT (narzedzie create_booking, po wygenerowaniu umowy); bez UPDATE/DELETE, wiec agent nie nadpisze ani nie usunie rezerwacji
-GRANT INSERT ON bookings TO eventura_app;
+-- rezerwacje sal: INSERT i UPDATE (wstepna blokada przy umowie, potwierdzenie przez create_booking); kod zmienia tylko wlasne wpisy zapytania, bez DELETE
+GRANT INSERT, UPDATE ON bookings TO eventura_app;
 GRANT USAGE, SELECT ON SEQUENCE contacts_contact_id_seq, offers_id_seq, audit_log_id_seq, approvals_id_seq, bookings_id_seq TO eventura_app;
 
 -- zgody (approvals): agent rejestruje je narzedziem register_approval po oswiadczeniu handlowca (tylko INSERT, bez UPDATE/DELETE; wpis trafia tez do logu audytowego)
--- BRAK zapisu do: venues; zmiana i usuwanie rezerwacji tylko administrator (scripts/book_venue.py)
+-- BRAK zapisu do: venues; usuwanie rezerwacji i reczne zmiany tylko administrator (scripts/book_venue.py)
 -- BRAK UPDATE/DELETE na contacts: sprostowanie i usuniecie danych (RODO) wykonuje administrator skryptem gdpr_requests.py

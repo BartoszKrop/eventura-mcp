@@ -38,13 +38,13 @@ Rozwiązanie jest hybrydowe: model językowy i wspólna baza działają w chmurz
 2. Model wywołuje narzędzia serwera MCP przez stdio. Model widzi tylko token `Cn` i nazwę firmy, nie dane osobowe osoby kontaktowej.
 3. Serwer odpytuje wspólną bazę po TLS przez Session pooler Supabase (port 5432) i liczy ceny po stronie serwera.
 4. PDF/CSV powstają lokalnie, a prawdziwe dane kontaktu są wstawiane do pliku tylko lokalnie.
-5. Rezerwację sali agent tworzy narzędziem `create_booking` (prompt `utworz_rezerwacje`) dopiero po wygenerowaniu umowy do zapytania; sala i termin pochodzą z umowy, istniejącej rezerwacji agent nie nadpisze. Zmiany i usuwanie rezerwacji wykonuje człowiek skryptem administratora (rola admin). Zgody (manager, dział prawny, klient) agent rejestruje narzędziem `register_approval` dopiero po oświadczeniu handlowca w czacie; zgoda jest przypisana do jednej oferty (`OFR-…`) i zapisywana w logu audytowym.
+5. Wygenerowanie umowy zakłada wstępną blokadę sali (`hold`, w CRM ⏳). Po podpisie klienta agent potwierdza rezerwację narzędziem `create_booking` (prompt `utworz_rezerwacje`, `confirmed`, w CRM ✓); sala i termin pochodzą z umowy, cudzej rezerwacji agent nie nadpisze. Usuwanie rezerwacji i ręczne zmiany wykonuje człowiek skryptem administratora (rola admin). Zgody (manager, dział prawny, klient) agent rejestruje narzędziem `register_approval` dopiero po oświadczeniu handlowca w czacie; zgoda jest przypisana do jednej oferty (`OFR-…`) i zapisywana w logu audytowym.
 
 Granice zaufania: treść maili i pola tekstowe to dane niezaufane (sanityzacja, wykrywanie prompt injection). Dane wklejone ręcznie do czatu trafiają do dostawcy modelu (znana luka, w macierzy ryzyk).
 
 ## 4. Baza wspólna i uprawnienia
 
-- Dwie role: **administrator** (`postgres.<ref>`, tylko osoba prowadząca bazę: rezerwacje, seed, RODO) i **`eventura_app`** (rola zespołu, uprawnienia ograniczone: zapis zgód i nowych rezerwacji tylko INSERT, bez zmiany i usuwania rezerwacji oraz bez zapisu sal). Definicja: `scripts/supabase_roles.sql`.
+- Dwie role: **administrator** (`postgres.<ref>`, tylko osoba prowadząca bazę: rezerwacje, seed, RODO) i **`eventura_app`** (rola zespołu, uprawnienia ograniczone: zapis zgód tylko INSERT; rezerwacje INSERT i UPDATE własnych wpisów zapytania, bez DELETE; bez zapisu sal). Definicja: `scripts/supabase_roles.sql`.
 - Połączenie przez `DATABASE_URL` z pliku `.env` (poza repozytorium, `.gitignore`). Wzór: `.env.example`.
 - Dopasowanie nazw firm przez rozszerzenie `pg_trgm` (podobieństwo), poza tym normalizacja nazw w aplikacji.
 - Sterownik `psycopg` 3 z `prepare_threshold=None` (wymóg poolera), połączenia tylko do odczytu tam, gdzie zapis nie jest potrzebny.

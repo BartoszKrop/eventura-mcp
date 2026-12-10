@@ -28,7 +28,7 @@ Projekt zaliczeniowy „Budowa i wykorzystanie systemów AI” (224390).
    Skrypt sam: zapisze `.env` z adresem wspólnej bazy online (Supabase) z pliku `data/shared_db_url.txt`, doda serwer `eventura` do konfiguracji Claude Desktop (zachowa inne serwery) i sprawdzi połączenie. Na końcu wypisze `GOTOWE`. Gdy w pliku nie ma adresu bazy, skrypt utworzy lokalną bazę SQLite z danymi demo i też zadziała.
 4. Zamknij Claude Desktop całkiem (Windows: ikona w zasobniku → Quit, Mac: Cmd+Q) i uruchom ponownie. W nowym czacie wpisz: `Przygotuj ofertę dla Acme Software`. Serwer `eventura` jest pod „+” przy polu czatu (nie w „Plugins”). PDF-y trafiają do `output/`.
 
-Opcjonalnie sprawdź kod bez Claude Desktop: `uv run --group dev pytest` (oczekiwane `275 passed`) i `uv run python scripts/demo_client.py`.
+Opcjonalnie sprawdź kod bez Claude Desktop: `uv run --group dev pytest` (oczekiwane `302 passed`) i `uv run python scripts/demo_client.py`.
 
 ### Dostępy
 
@@ -63,7 +63,7 @@ W Claude Desktop pod „+” przy polu czatu, w sekcji serwera `eventura`:
 | `weryfikacja_formalnosci` | wymogi formalne, zgodność z regulaminem, ocena rabatu i gotowy mail do managera |
 | `przygotuj_oferte` | oferta PDF: wariant rekomendowany, do 2 alternatyw, spersonalizowany opis |
 | `przygotuj_umowe` | projekt umowy do podpisu (zablokowany do zgody managera i działu prawnego, gdy są wymagane) |
-| `utworz_rezerwacje` | rezerwacja sali w kalendarzu; możliwa dopiero po wygenerowaniu umowy do zapytania |
+| `utworz_rezerwacje` | potwierdzenie rezerwacji sali po podpisie umowy (umowa zakłada wstępną blokadę, potwierdzenie zmienia ją na pełną rezerwację) |
 
 Pola promptów mają polskie nazwy i opisy: `id_zapytania` (albo `firma`), `id_sali`, `data_wydarzenia` (dd-mm-rrrr), `liczba_gosci`, `miasto`, `catering` (podstawowy / standardowy / premium), `wsparcie_techniczne` (brak / podstawowe / pełne / hybrydowe), `rabat`, `mail`.
 
@@ -92,7 +92,7 @@ server.py               serwer MCP (17 narzędzi, 6 zasobów, 6 promptów)
 eventura/               logika, baza (SQLite/Postgres), PDF/CSV, bezpieczeństwo
 data/                   pricing.json, policy_rules.json, policy.md, terms.md, golden_set.csv
 scripts/                seed_db, check_db, setup, approve_offer, book_venue, gdpr_requests, evaluate, demo_client
-tests/                  275 testów (logika, zbiór złoty, red teaming, protokół MCP, baza)
+tests/                  302 testów (logika, zbiór złoty, red teaming, protokół MCP, baza)
 docs/crm/               strona CRM i skrypty SQL
 docs/                   SPECYFIKACJA_MCP.md, ARCHITEKTURA_CHMUROWA.md, OPIS_ROZWIAZANIA.md
 requirements.txt        zależności (alternatywa dla uv: python -m venv .venv, pip install -r requirements.txt)

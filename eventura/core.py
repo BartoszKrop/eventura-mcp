@@ -322,13 +322,33 @@ def record_export(prep: dict, file_info: dict, kind: str) -> None:
         print(f"[WARN] offer registry write failed: {type(e).__name__}", file=sys.stderr)
 
 
-def create_booking(inquiry_id: object, status: object = "confirmed") -> dict:
-    """Rezerwacja sali w kalendarzu (tabela bookings), dopiero PO wygenerowaniu umowy do tego zapytania.
-    Sala i termin pochodza z ostatniej wygenerowanej umowy, nie od modelu. Nigdy nie nadpisuje istniejacej rezerwacji."""
+def hold_for_contract(prep: dict) -> dict:
+    """Po wygenerowaniu umowy sala dostaje wstepna blokade (hold): termin jest w trakcie, umowa czeka na podpis.
+    Potwierdzenie (confirmed) robi dopiero create_booking. Blad zapisu nie przewraca eksportu (plik juz istnieje)."""
+    iid = prep["file_stem"] if INQUIRY_ID_RE.fullmatch(prep["file_stem"]) else None
+    vid, day = prep["calc"]["venue"]["venue_id"], prep.get("event_date")
+    if not iid:
+        return {"held": False, "reason": "umowa bez numeru zapytania: sali nie zablokowano wstepnie (podaj inquiry_id)"}
+    if not day:
+        return {"held": False, "reason": "umowa bez daty wydarzenia: sali nie zablokowano wstepnie (podaj event_date)"}
+    try:
+        res = db.hold_booking(vid, day, iid)
+    except Exception as e:  # noqa: BLE001
+        import sys
+        print(f"[WARN] hold booking write failed: {type(e).__name__}", file=sys.stderr)
+        return {"held": False, "reason": "nie udalo sie zapisac wstepnej blokady sali (sprawdz uprawnienia i schemat bazy: scripts/supabase_roles.sql)"}
+    if res == "unavailable":
+        return {"held": False, "reason": f"termin {day} jest juz zajety przez inna rezerwacje"}
+    return {"held": True, "action": res, "venue_id": vid, "event_date": day, "status": db.booking_status(vid, day) or "hold"}
+
+
+def create_booking(inquiry_id: object) -> dict:
+    """Potwierdzenie rezerwacji sali (status confirmed) po podpisaniu umowy. Mozliwe dopiero PO wygenerowaniu umowy do
+    zapytania. Sala i termin pochodza z ostatniej umowy, nie od modelu. Wstepna blokada (hold) zalozona przy umowie
+    zamienia sie w potwierdzona; cudzej ani recznej rezerwacji nigdy nie nadpisuje."""
     if not isinstance(inquiry_id, str) or not INQUIRY_ID_RE.fullmatch(inquiry_id.strip()):
         raise ToolInputError("INVALID_INQUIRY_ID", "oczekiwano formatu Cn_m, np. C43_1")
     iid = inquiry_id.strip()
-    st = validate_choice(status, ["confirmed", "hold"], "INVALID_STATUS", "status")
     rows = db.list_inquiries(inquiry_id=iid)
     if not rows:
         raise ToolInputError("INQUIRY_NOT_FOUND", f"brak zapytania {iid}. Sprawdz numer (list_inquiries)")
@@ -339,34 +359,34 @@ def create_booking(inquiry_id: object, status: object = "confirmed") -> dict:
         raise ToolInputError(
             "CONTRACT_REQUIRED",
             f"dla zapytania {iid} nie wygenerowano jeszcze umowy, wiec nie mozna zarezerwowac sali. "
-            "Najpierw przygotuj umowe (procedura przygotuj_umowe); rezerwacje utworzysz po jej wygenerowaniu.",
+            "Najpierw przygotuj umowe (procedura przygotuj_umowe); rezerwacje potwierdzisz po jej wygenerowaniu.",
         )
     contract = contracts[0]
     venue_id = contract.get("venue_id")
     if not venue_id:
         raise ToolInputError(
             "CONTRACT_VENUE_UNKNOWN",
-            f"umowa {contract['file_name']} nie ma zapisanej sali (powstala przed dodaniem rezerwacji albo baza wymaga "
-            "aktualizacji: scripts/supabase_roles.sql). Wygeneruj umowe ponownie (przygotuj_umowe), a potem utworz rezerwacje.",
+            f"umowa {contract['file_name']} nie ma zapisanej sali (baza wymaga aktualizacji: scripts/supabase_roles.sql). "
+            "Wygeneruj umowe ponownie (przygotuj_umowe), a potem potwierdz rezerwacje.",
         )
     day = contract.get("event_date") or inquiry.get("event_date")
     if not day:
         raise ToolInputError(
             "EVENT_DATE_MISSING",
             f"ani umowa {contract['file_name']}, ani zapytanie {iid} nie maja daty wydarzenia. Ustal date z handlowcem, "
-            "zapisz ja (save_inquiry) i wygeneruj umowe ponownie, a potem utworz rezerwacje.",
+            "zapisz ja (save_inquiry) i wygeneruj umowe ponownie, a potem potwierdz rezerwacje.",
         )
     day = validate_event_date(day, db.today())
     venue = db.get_venue(venue_id)
     if venue is None:
         raise ToolInputError("VENUE_NOT_FOUND", f"nie ma sali {venue_id}")
 
-    taken = db.booking_status(venue_id, day)
-    if taken or not db.create_booking_if_free(venue_id, day, st):
-        taken = taken or db.booking_status(venue_id, day) or "confirmed"
+    res = db.confirm_booking(venue_id, day, iid)
+    if res == "unavailable":
+        taken = db.booking_status(venue_id, day) or "confirmed"
         raise ToolInputError(
             "VENUE_UNAVAILABLE",
-            f"sala {venue_id} jest juz niedostepna {day} ({_status_label(taken)}); rezerwacji nie utworzono. "
+            f"sala {venue_id} jest juz niedostepna {day} ({_status_label(taken)}) dla innego zapytania; rezerwacji nie zmieniono. "
             "Uzyj check_venue_availability, aby znalezc wolny termin, albo alternatywna_sala.",
         )
     return {
@@ -374,11 +394,12 @@ def create_booking(inquiry_id: object, status: object = "confirmed") -> dict:
         "inquiry_id": iid,
         "venue": {"venue_id": venue_id, "name": venue["name"], "city": venue["city"]},
         "event_date": day,
-        "status": st,
-        "status_label": _status_label(st),
+        "status": "confirmed",
+        "status_label": _status_label("confirmed"),
+        "already_confirmed": res == "already_confirmed",
         "contract_file": contract["file_name"],
         "contract_version": contract["version"],
-        "next_step": "Rezerwacja zapisana w kalendarzu sal: sala jest od teraz niedostepna w tym dniu (search_venues, check_venue_availability).",
+        "next_step": "Rezerwacja potwierdzona w kalendarzu sal (w CRM zielony znacznik): sala jest niedostepna w tym dniu dla innych zapytan.",
     }
 
 
@@ -470,7 +491,7 @@ def resolve_case(company: object = None, inquiry_id: object = None, kind: object
 # =============================================================================================
 
 def _status_label(status: str) -> str:
-    return "zarezerwowana" if status == "confirmed" else "wstepna rezerwacja (hold)"
+    return "zarezerwowana" if status == "confirmed" else "wstepna rezerwacja (hold: umowa czeka na podpis)"
 
 
 def search_venues(city: object, guests_count: object, event_date: object = None) -> dict:
@@ -644,7 +665,7 @@ def evaluate_policy(guests: int, net_price: float, discount_pct: float, margin_p
         "checks": checks,
         "formalities": required_formalities(guests, rules=rules, **(event_flags or {})),
         "policy_version": rules["version"],
-        "note": "Zgody (manager, dzial prawny) rejestruje czlowiek poza systemem AI.",
+        "note": "Zgody (manager, dzial prawny) agent rejestruje dopiero po oswiadczeniu handlowca (uproszczenie demo, bez weryfikacji tozsamosci).",
     }
 
 
@@ -862,7 +883,8 @@ def prepare_offer(offer_data: dict) -> dict:
     if event_date:
         event_date = validate_event_date(event_date, db.today())
         st = db.booking_status(calc["venue"]["venue_id"], event_date)
-        if st:
+        # wlasna rezerwacja tego zapytania (wstepna blokada z umowy) nie blokuje ponownego wygenerowania oferty ani umowy
+        if st and not (INQUIRY_ID_RE.fullmatch(file_stem) and db.booking_owner(calc["venue"]["venue_id"], event_date) == file_stem):
             raise ToolInputError(
                 "VENUE_UNAVAILABLE",
                 f"sala {calc['venue']['venue_id']} jest niedostepna {event_date} ({_status_label(st)}). "

@@ -36,7 +36,7 @@
   .login-box input:focus { outline: 2px solid var(--accent); border-color: transparent; }
   .login-error { color: var(--danger); font-size: 0.82rem; margin-bottom: 10px; min-height: 18px; }
 
-  #app { display: none; }
+  #app { display: block; }
   header {
     background: var(--surface); border-bottom: 1px solid var(--border);
     padding: 0 24px; display: flex; align-items: center; gap: 24px; height: 56px;
@@ -234,17 +234,6 @@
 </head>
 <body>
 
-<!-- LOGIN -->
-<div id="login-screen">
-  <div class="login-box">
-    <div class="logo">Eventura</div>
-    <div class="subtitle">Panel CRM — tylko do użytku wewnętrznego</div>
-    <input type="password" id="pin-input" placeholder="Hasło dostępu" autocomplete="off">
-    <div class="login-error" id="login-error"></div>
-    <button class="btn btn-primary" style="width:100%" onclick="tryLogin()">Zaloguj się</button>
-  </div>
-</div>
-
 <!-- APP -->
 <div id="app">
   <header>
@@ -255,7 +244,6 @@
       <button onclick="showTab('venues', this)">Sale</button>
       <button onclick="showTab('persons', this)">🔒 Osoby</button>
     </nav>
-    <button class="logout-btn" onclick="logout()">Wyloguj</button>
   </header>
 
   <main>
@@ -460,25 +448,6 @@
 <script>
 const SUPABASE_URL = 'https://njlchhakwujlnazihoxh.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_hpgqwudCuHB-EBddtS453g_2zuFAJIP';
-const PIN = '1234';
-
-// ── AUTH ──────────────────────────────────────────────────
-function tryLogin() {
-  const val = document.getElementById('pin-input').value;
-  if (val === PIN) {
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    loadAll();
-  } else {
-    document.getElementById('login-error').textContent = 'Nieprawidłowe hasło.';
-  }
-}
-document.getElementById('pin-input').addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); });
-function logout() {
-  document.getElementById('login-screen').style.display = 'flex';
-  document.getElementById('app').style.display = 'none';
-  document.getElementById('pin-input').value = '';
-}
 
 // ── TABS ─────────────────────────────────────────────────
 function showTab(name, btn) {
@@ -990,6 +959,9 @@ function toastLong(msg) {
 document.querySelectorAll('.modal-bg').forEach(bg => {
   bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('open'); });
 });
+
+// start bez logowania: dane ladują sie od razu po wejsciu na strone
+loadAll();
 </script>
 </body>
 </html>

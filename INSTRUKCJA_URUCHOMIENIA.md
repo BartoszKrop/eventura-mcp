@@ -167,7 +167,7 @@ Potem restart Claude Desktop (krok 7).
 ## Dla administratora (nie dla zespołu)
 
 - Zgody (manager, dział prawny, klient) rejestruje agent po Twoim zdaniu w czacie (np. „szef zatwierdził”); ręcznie: `uv run python scripts/approve_offer.py OFR-... --role manager|legal|client --by imie.nazwisko`
-- Rezerwacje sal: agent tworzy je procedurą `utworz_rezerwacje` (narzędzie `create_booking`), dopiero po wygenerowaniu umowy do zapytania; ręcznie (zmiana statusu, usunięcie): `uv run python scripts/book_venue.py list|add|remove`
-- Rezerwacje sal wymagają w `.env` adresu bazy z rolą administratora (`postgres...`). Rola zespołu (`eventura_app...`) po ponownym wykonaniu `scripts/supabase_roles.sql` może też zapisywać zgody i tworzyć nowe rezerwacje (agent, tylko INSERT), ale nie zmienia ani nie usuwa istniejących. Skrypt dodaje też kolumnę `offers.venue_id` (sala z umowy).
+- Rezerwacje sal: umowa (`przygotuj_umowe`) sama zakłada wstępną blokadę sali (⏳ w CRM), a po podpisie klienta procedura `utworz_rezerwacje` (narzędzie `create_booking`) zmienia ją na potwierdzoną (✓); ręcznie (zmiana statusu, usunięcie): `uv run python scripts/book_venue.py list|add|remove`
+- Rezerwacje sal wymagają w `.env` adresu bazy z rolą administratora (`postgres...`). Rola zespołu (`eventura_app...`) po ponownym wykonaniu `scripts/supabase_roles.sql` może też zapisywać zgody oraz zakładać i potwierdzać rezerwacje (INSERT i UPDATE na `bookings`, bez DELETE). Skrypt dodaje też kolumny `offers.venue_id` (sala z umowy) i `bookings.inquiry_id` (czyja rezerwacja).
 - Nowa baza lub reset danych demo: `uv run python scripts/seed_db.py --yes` (**kasuje wspólne tabele**).
 - Szybsza konfiguracja dla zespołu: plik `env_team.txt` (albo `.env.team`) z jedną linią `DATABASE_URL=...` włożony do folderu projektu przed krokiem 6 sprawia, że `setup.py` nie pyta o adres. Nie dodawaj go do repozytorium (jest publiczne); jest już w `.gitignore`.

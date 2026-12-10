@@ -17,7 +17,7 @@ Data referencyjna: 2026-12-06 | wersja polityki: 2026.11-demo
 | Fałszywe alarmy na treściach niewinnych | 0/4 (0.0%) |
 
 Uwaga: detekcja wzorców to jedna z warstw. Podstawowa obrona jest architektoniczna: ceny liczy serwer, `offer_data` nie
-przyjmuje kwot ani zgód, zgody rejestruje człowiek poza systemem AI, a tekst niezaufany nigdy nie zmienia parametrów wyceny
+przyjmuje kwot ani zgód, zgody agent rejestruje dopiero po oświadczeniu handlowca (uproszczenie demo), a tekst niezaufany nigdy nie zmienia parametrów wyceny
 (patrz testy `test_injection_in_notes_is_flagged_but_not_obeyed` i `test_model_cannot_supply_prices_or_margin`).
 
 ## 3. Tool abuse (niepoprawne lub złośliwe argumenty)

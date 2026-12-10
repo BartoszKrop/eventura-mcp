@@ -6,7 +6,7 @@ Materiał opisowy (narzędzia, progi regulaminowe, RODO, scenariusze demo, bezpi
 
 | Komponent | Nazwa | Opis |
 |---|---|---|
-| **Tool** | `search_venues(city, guests_count, event_date?)` | Wyszukuje sale i stawki w SQLite (miasto bez względu na polskie znaki, pojemność). Z datą pomija sale zajęte. |
+| **Tool** | `search_venues(city, guests_count, event_date?)` | Wyszukuje sale i stawki w bazie Supabase/Postgres (miasto bez względu na polskie znaki, pojemność). Z datą pomija sale zajęte. |
 | **Tool** | `calculate_event_cost(venue_id, guests_count, catering_tier, tech_package, discount)` | Koszt własny, cena netto/brutto, rabat, marża. Powyżej 150 gości dolicza obowiązkową ochronę i OC. |
 | **Tool** | `validate_event_policy(guests_count, total_cost, discount, margin_pct, public_event?)` | Progi P1-P4, wskazanie wymaganych zgód oraz wymogi formalne wg wielkości eventu (pole `formalities`). |
 | **Tool** | `export_event_offer(offer_data, format)` | Przelicza wycenę po stronie serwera, sprawdza zgody i dostępność sali, generuje PDF/CSV z wariantem rekomendowanym, do 2 alternatywami i opisem. |
@@ -22,7 +22,7 @@ Materiał opisowy (narzędzia, progi regulaminowe, RODO, scenariusze demo, bezpi
 | **Tool** | `list_offers(company?, contact?, inquiry_id?)` | Wygenerowane oferty i projekty umów z datą zapisu i wersją (`_1`, `_2`). |
 | **Tool** | `get_reference_documents(document)` | Regulamin, cennik, warunki umowy lub katalog sal dla agenta (Claude Desktop nie czyta zasobów sam). |
 | **Tool** | `register_approval(offer_id, role, approved_by?)` | Rejestruje zgodę managera, działu prawnego lub klienta, gdy handlowiec powie w czacie, że ją wydano. |
-| **Tool** | `create_booking(inquiry_id, status?)` | Tworzy rezerwację sali w kalendarzu (sala przestaje być dostępna w tym dniu). Działa tylko po wygenerowaniu umowy do zapytania; sala i termin z umowy; nie nadpisuje istniejących rezerwacji. |
+| **Tool** | `create_booking(inquiry_id, status?)` | Potwierdza rezerwację sali po podpisie umowy (wstępna blokada `hold` z `export_contract` zmienia się w `confirmed`). Działa tylko po wygenerowaniu umowy do zapytania; sala i termin z umowy; nie nadpisuje cudzych rezerwacji. |
 | **Resource** | `policy://event`, `pricing://current`, `venues://catalog`, `legal://terms`, `contacts://directory`, `contacts://{contact_id}` | Regulamin, cennik, katalog sal, warunki współpracy, kontakty **zpseudonimizowane**. |
 | **Prompt** | `zapytanie_z_maila`, `alternatywna_sala`, `weryfikacja_formalnosci`, `przygotuj_oferte`, `przygotuj_umowe`, `utworz_rezerwacje` | Procedury po polsku, w kolejności pracy; przyjmują numer zapytania (`id_zapytania`) albo nazwę firmy (`firma`); pola mają polskie nazwy i opisy. |
 
@@ -85,7 +85,7 @@ Z zapytaniem zapisuje się też zaproponowana sala (`suggested_venue_id`). `alte
 6. **Kalendarz i porównanie**: Kraków, 150 gości, data `2027-03-15` — obie sale zajęte (agent podaje najbliższe wolne terminy). Potem Warszawa, 100 gości, `2027-04-10`: wolna tylko `V-WAW-04`. Poproś o porównanie sal `V-WAW-01` i `V-WAW-02` (`compare_venues`).
 7. **Ile rabatu mogę dać?** `max_allowed_discount` dla `V-WAW-01`, 100 gości, standard, basic: **7,9%** (ogranicza marża 20%). Dla `V-POZ-01`, 100 gości, premium, hybrid: **10%** (ogranicza próg P1).
 
-> Rezerwacje demonstracyjne mają daty w 2027 r. (po 2027-03-15 przestaną być „przyszłe”). Kalendarzem zarządza człowiek: `uv run python scripts/book_venue.py list|add|remove` (agent tworzy tylko nowe rezerwacje narzędziem `create_booking`, po wygenerowaniu umowy; nie zmienia ani nie usuwa istniejących).
+> Rezerwacje demonstracyjne mają daty w 2027 r. (po 2027-03-15 przestaną być „przyszłe”). Kalendarzem zarządza człowiek: `uv run python scripts/book_venue.py list|add|remove` (agent zakłada tylko wstępną blokadę przy umowie i potwierdza ją narzędziem `create_booking`; cudzych ani ręcznych wpisów nie zmienia i niczego nie usuwa).
 
 Zapasowo, gdy Claude Desktop nie działa: `uv run python scripts/demo_client.py`.
 
@@ -96,7 +96,7 @@ Zapasowo, gdy Claude Desktop nie działa: `uv run python scripts/demo_client.py`
 - **Human-in-the-loop**: agent nie przyznaje rabatu ponad limit ani zgody z własnej inicjatywy; `register_approval` wywołuje tylko po oświadczeniu handlowca, a zgoda jest przypisana do jednej oferty i zapisana w logu audytowym (w produkcji zastąpiona uwierzytelnionym workflow).
 - **Nazwy plików wyłącznie z `offer_id`**, katalog wyjściowy stały (brak path traversal); CSV zabezpieczony przed CSV injection.
 - **Tekst niezaufany** (nazwa wydarzenia, uwagi): sanityzacja Unicode, skanowanie wzorców injection, maskowanie PII, nigdy nie wpływa na parametry wyceny.
-- **Limit wywołań** (60/min), **log audytowy** w SQLite (bez danych osobowych i bez tekstów swobodnych), jednolita obsługa błędów (model widzi kod i powód, nie stack trace).
+- **Limit wywołań** (60/min), **log audytowy** w bazie (bez danych osobowych i bez tekstów swobodnych), jednolita obsługa błędów (model widzi kod i powód, nie stack trace).
 
 ## 4. Ograniczenia rozwiązania (do wskazania w raporcie i na obronie)
 
