@@ -1,4 +1,4 @@
-"""Osoba z maila bez imienia: e-mail i telefon zapisywane przy firmie (COTn -> COn), bez udzialu modelu w danych."""
+"""Nowa firma zawsze dostaje osobe kontaktowa (z danymi z maila albo pusta); firma istniejaca: nic sie nie tworzy."""
 import pytest
 
 from eventura import core, db, documents
@@ -28,44 +28,78 @@ def test_pesel_still_masked_not_captured():
     assert "44051401359" not in out and "[PESEL]" in out
 
 
-def test_known_domain_attaches_nameless_person_immediately():
+def test_existing_firm_gets_no_person_even_if_mail_has_its_domain():
     tok = _firm("Delta Test", "delta-test.example")
-    mail = "Prosze o oferte. Kasia, kasia@delta-test.example, 603 333 444"
-    out = core.pseudonymize_mail(mail, ["delta-test.example"])
-    persons = db.list_persons(_cid(tok))
-    assert len(persons) == 1 and persons[0]["first_name"] == "" and persons[0]["personal_email"] == "kasia@delta-test.example"
-    assert f"CO{persons[0]['id']}" in out and "COT" not in out
-    assert core.firms_in_text(out) == [tok]
+    before = db.list_persons(_cid(tok))                          # firma powstala wczesniej (z pusta osoba)
+    out = core.pseudonymize_mail("Prosze o oferte. Kasia, kasia@delta-test.example, 603 333 444", ["delta-test.example"])
+    assert db.list_persons(_cid(tok)) == before                  # istniejaca firma: nic sie nie dzieje
+    assert "kasia@delta-test.example" not in out and "603 333 444" not in out
 
 
-def test_new_firm_gets_person_through_create_contact_and_no_duplicate():
+def test_new_firm_gets_person_with_mail_data_and_no_duplicate():
     token = f"COT{core._register_pending('anna@nowa.example', '604 555 666')}"
     res = core.create_contact("Nowa Firma", email_domain="nowa.example", person=token)
-    assert res["created"] and res["person"]["linked"] and res["person"]["created"]
+    assert res["created"] and res["person"]["linked"]
     cid = _cid(res["contact_token"])
-    assert [p["personal_email"] for p in db.list_persons(cid)] == ["anna@nowa.example"]
-    again = core.save_inquiry(res["contact_token"], city="Krakow", person=token)    # ten sam token drugi raz
-    assert again["person"]["linked"] and not again["person"]["created"] and len(db.list_persons(cid)) == 1
+    persons = db.list_persons(cid)
+    assert len(persons) == 1 and persons[0]["personal_email"] == "anna@nowa.example" and persons[0]["first_name"] == ""
+    again = core.save_inquiry(res["contact_token"], city="Krakow")
+    assert "person" not in again and len(db.list_persons(cid)) == 1
 
 
-def test_same_email_pasted_twice_reuses_pending_and_person():
-    t1 = core.pseudonymize_mail(MAIL, [])
-    t2 = core.pseudonymize_mail(MAIL, [])
-    assert t1 == t2
+def test_new_firm_gets_person_even_if_model_omits_person_parameter():
+    out = core.pseudonymize_mail(MAIL, ["nowa-firma.example"])
+    assert "COT" in out
+    res = core.create_contact("Firma Bez Parametru", email_domain="nowa-firma.example")
+    assert res["person"]["linked"] and res["person"]["auto"]
+    persons = db.list_persons(_cid(res["contact_token"]))
+    assert len(persons) == 1 and persons[0]["personal_email"] == "ewa@nowa-firma.example" and persons[0]["first_name"] == ""
 
 
-def test_unknown_or_invalid_person_token_is_soft_error():
-    res = core.create_contact("Firma Bez Osoby", person="COT99999")
-    assert res["created"] and res["person"]["linked"] is False and "CRM" in res["person"]["note"]
+def test_new_firm_without_mail_data_gets_empty_person():
+    res = core.create_contact("Firma Bez Maila")
+    assert res["created"] and res["person"]["linked"] and res["person"]["empty"]
+    persons = db.list_persons(_cid(res["contact_token"]))
+    assert len(persons) == 1 and persons[0]["first_name"] == "" and persons[0]["personal_email"] is None and persons[0]["contact_id"] == _cid(res["contact_token"])
+
+
+def test_ambiguous_or_stale_pending_gives_empty_person():
+    core.pseudonymize_mail("a@jeden.example 601 000 001", [])
+    core.pseudonymize_mail("b@dwa.example 602 000 002", [])
+    res = core.create_contact("Niejednoznaczna Firma")
+    p = db.list_persons(_cid(res["contact_token"]))
+    assert len(p) == 1 and p[0]["personal_email"] is None                 # nie zgadujemy, ktora osoba
+    core._pending_persons.clear()
+    core.pseudonymize_mail("c@trzy.example 603 000 003", [])
+    for x in core._pending_persons.values():
+        x["ts"] -= 3600
+    res2 = core.create_contact("Stara Firma")
+    assert db.list_persons(_cid(res2["contact_token"]))[0]["personal_email"] is None
+
+
+def test_invalid_person_token_still_creates_empty_person():
+    res = core.create_contact("Firma Zly Token", person="COT99999")
+    assert res["created"] and db.list_persons(_cid(res["contact_token"]))[0]["first_name"] == ""
     res2 = core.create_contact("Inna Firma", person="Jan Kowalski")
-    assert res2["created"] and res2["person"]["linked"] is False
+    assert res2["created"] and len(db.list_persons(_cid(res2["contact_token"]))) == 1
 
 
-def test_no_person_when_company_not_created():
-    _firm("Acme Twin")
-    res = core.create_contact("Acme Twin Software", person=f"COT{core._register_pending('a@b.example', None)}")
-    if not res.get("created") and "contact_token" not in res:
-        assert "person" not in res                     # kandydaci: brak firmy, wiec brak podpiecia
+def test_existing_firm_match_creates_no_person():
+    tok = _firm("Acme Twin")
+    core.pseudonymize_mail("d@cztery.example 604 000 004", [])
+    res = core.create_contact("Acme Twin")                                  # ta sama firma: dopasowanie, bez tworzenia
+    assert not res.get("created")
+    assert len(db.list_persons(_cid(tok))) == 1                             # tylko osoba z pierwszego utworzenia
+    assert "person" not in res
+
+
+def test_save_inquiry_never_creates_person():
+    tok = _firm("Istniejaca Firma")
+    n = len(db.list_persons(_cid(tok)))
+    core.pseudonymize_mail("e@piec.example 605 000 005", [])
+    iid = core.save_inquiry(tok, city="Krakow")["inquiry_id"]
+    core.save_inquiry(tok, city="Gdansk", inquiry_id=iid)
+    assert len(db.list_persons(_cid(tok))) == n
 
 
 def test_cot_token_not_accepted_as_company():
@@ -73,9 +107,10 @@ def test_cot_token_not_accepted_as_company():
         core.parse_contact_token("COT1")
 
 
-def test_pdf_uses_nameless_person_details_and_prefers_named_person():
-    tok = _firm("Pdf Firma", "pdf-firma.example")
-    core.pseudonymize_mail("Hej, buba@pdf-firma.example, 605 777 888", ["pdf-firma.example"])
+def test_pdf_uses_person_details_and_prefers_named_person():
+    core.pseudonymize_mail("Hej, buba@pdf-firma.example, 605 777 888", [])
+    res = core.create_contact("Pdf Firma", email_domain="pdf-firma.example", force_new=True)
+    tok = res["contact_token"]
     offer = {"venue_id": "V-KRK-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
              "discount": 0, "contact": tok, "event_name": "Test"}
     text = "\n".join(p.extract_text() for p in pypdf.PdfReader(documents.write_pdf(core.prepare_offer(offer))["path"]).pages)
@@ -83,36 +118,3 @@ def test_pdf_uses_nameless_person_details_and_prefers_named_person():
     db.create_person(_cid(tok), "Jan", "Nazwany", "606 000 111", "jan@pdf-firma.example")
     text2 = "\n".join(p.extract_text() for p in pypdf.PdfReader(documents.write_pdf(core.prepare_offer(offer))["path"]).pages)
     assert "Jan Nazwany" in text2 and "jan@pdf-firma.example" in text2
-
-
-def test_new_company_gets_person_even_if_model_omits_person_parameter():
-    out = core.pseudonymize_mail(MAIL, ["nowa-firma.example"])
-    assert "COT" in out
-    res = core.create_contact("Firma Bez Parametru", email_domain="nowa-firma.example")      # bez person
-    assert res["person"]["linked"] and res["person"]["auto"]
-    persons = db.list_persons(_cid(res["contact_token"]))
-    assert len(persons) == 1 and persons[0]["personal_email"] == "ewa@nowa-firma.example" and persons[0]["first_name"] == ""
-    again = core.save_inquiry(res["contact_token"], city="Krakow")                          # ta sama osoba, bez duplikatu
-    assert "person" not in again or not again["person"].get("created")
-    assert len(db.list_persons(_cid(res["contact_token"]))) == 1
-
-
-def test_auto_attach_skipped_when_ambiguous_or_stale():
-    core.pseudonymize_mail("a@jeden.example 601 000 001", [])
-    core.pseudonymize_mail("b@dwa.example 602 000 002", [])
-    res = core.create_contact("Niejednoznaczna Firma")
-    assert "person" not in res and db.list_persons(_cid(res["contact_token"])) == []         # dwie oczekujace: nie zgadujemy
-    core._pending_persons.clear()
-    core.pseudonymize_mail("c@trzy.example 603 000 003", [])
-    for p in core._pending_persons.values():
-        p["ts"] -= 3600                                                                       # mail sprzed godziny
-    res2 = core.create_contact("Stara Firma")
-    assert "person" not in res2
-
-
-def test_no_auto_attach_when_updating_existing_inquiry():
-    tok = _firm("Istniejaca Firma")
-    core.pseudonymize_mail("d@cztery.example 604 000 004", [])
-    iid = core.save_inquiry(tok, city="Krakow", person="x")["inquiry_id"]    # nieprawidlowy token: bez automatu
-    core.save_inquiry(tok, city="Gdansk", inquiry_id=iid)
-    assert db.list_persons(_cid(tok)) == []

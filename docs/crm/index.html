@@ -319,9 +319,9 @@
       <div class="table-wrap">
         <table id="persons-table">
           <thead><tr>
-            <th>Contact ID</th><th>Customer ID</th><th>Imię</th><th>Nazwisko</th><th>Telefon</th><th>E-mail</th><th>Uwagi</th><th>Akcje</th>
+            <th>Contact ID</th><th>Customer ID</th><th>Firma</th><th>Imię</th><th>Nazwisko</th><th>Telefon</th><th>E-mail</th><th>Uwagi</th><th>Akcje</th>
           </tr></thead>
-          <tbody id="persons-body"><tr><td colspan="8" class="loading">Ładowanie...</td></tr></tbody>
+          <tbody id="persons-body"><tr><td colspan="9" class="loading">Ładowanie...</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -848,7 +848,7 @@ async function saveVenue() {
 // ── PERSONS ───────────────────────────────────────────────
 async function loadPersons() {
   const tbody = document.getElementById('persons-body');
-  tbody.innerHTML = '<tr><td colspan="8" class="loading">Ładowanie...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="9" class="loading">Ładowanie...</td></tr>';
   try {
     const rows = await getAll('contact_persons');
     personsList = rows;
@@ -856,9 +856,9 @@ async function loadPersons() {
     refreshLinked();
   } catch(e) {
     if (e.message.includes('does not exist') || e.message.includes('relation')) {
-      tbody.innerHTML = '<tr><td colspan="8" class="empty">Tabela <code>contact_persons</code> nie istnieje — uruchom skrypt SQL aby ją utworzyć.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="empty">Tabela <code>contact_persons</code> nie istnieje — uruchom skrypt SQL aby ją utworzyć.</td></tr>';
     } else {
-      tbody.innerHTML = `<tr><td colspan="8" class="empty">Błąd: ${e.message}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" class="empty">Błąd: ${e.message}</td></tr>`;
     }
   }
 }
@@ -868,13 +868,14 @@ function renderPersons(rows) {
   const filtered = activePersonsFilter != null
     ? rows.filter(r => Number(r.contact_id) === Number(activePersonsFilter))
     : rows;
-  if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty">Brak rekordów</td></tr>'; return; }
+  if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="9" class="empty">Brak rekordów</td></tr>'; return; }
   tbody.innerHTML = filtered.map(r => `
     <tr data-search="co${r.id} ${(r.first_name||'').toLowerCase()} ${(r.last_name||'').toLowerCase()} ${(r.personal_email||'').toLowerCase()}">
       <td><span class="cid-badge">CO${r.id}</span></td>
       <td><span class="cid-badge" onclick="filterByContactPersons(${r.contact_id}, '${esc(getCompanyName(r.contact_id))}')">C${r.contact_id}</span></td>
-      <td>${esc(r.first_name||'')}</td>
-      <td>${esc(r.last_name||'')}</td>
+      <td>${esc(getCompanyName(r.contact_id))}</td>
+      <td>${esc(r.first_name||'—')}</td>
+      <td>${esc(r.last_name||'—')}</td>
       <td>${esc(r.phone||'—')}</td>
       <td>${esc(r.personal_email||'—')}</td>
       <td style="color:var(--text-dim);font-size:0.82rem">${esc(r.notes||'')}</td>

@@ -102,15 +102,30 @@ def find_company(company_name: object = None, email_domain: object = None) -> di
     return {"result": "none", "note": "Brak takiej firmy w bazie. Mozna utworzyc ja przez create_contact."}
 
 
+EMPTY_PERSON_NOTE = "Zalozona automatycznie z nowa firma: uzupelnij imie, nazwisko i dane kontaktowe."
+
+
+def _person_for_new_company(contact_id: int, person: object) -> dict:
+    """Nowa firma zawsze dostaje osobe kontaktowa. Gdy z maila jest osoba oczekujaca (COTn, podana przez model albo jedyna
+    z ostatnich minut), jej e-mail i telefon trafiaja do tej osoby; w przeciwnym razie powstaje osoba pusta (sama firma)."""
+    explicit = person not in (None, "")
+    token = person if explicit else _auto_pending_token()
+    res = attach_person(token, contact_id) if token else {}
+    if res.get("linked"):
+        return {**res, **({} if explicit else {"auto": True})}
+    try:
+        pid = db.create_person(contact_id, "", "", None, None, EMPTY_PERSON_NOTE)
+    except Exception:
+        return {"linked": False, "note": "Nie udalo sie zalozyc osoby kontaktowej (brak uprawnien lub bazy). Dodaj ja recznie w CRM."}
+    return {"linked": True, "created": True, "empty": True, "person_token": person_token(pid)}
+
+
 def create_contact(company: object, role_title: object = None, email_domain: object = None,
                    force_new: object = False, person: object = None) -> dict:
     """Tworzy firme (patrz _create_contact_impl) i, gdy podano token osoby z maila (COTn), podpina ja pod firme."""
     result = _create_contact_impl(company, role_title, email_domain, force_new)
-    if result.get("contact_token"):
-        auto = person in (None, "")
-        token = _auto_pending_token() if auto else person
-        if token:
-            result["person"] = {**attach_person(token, parse_contact_token(result["contact_token"])), **({"auto": True} if auto else {})}
+    if result.get("created") is True:      # tylko NOWA firma dostaje osobe kontaktowa; firma juz istniejaca: nic sie nie dzieje
+        result["person"] = _person_for_new_company(parse_contact_token(result["contact_token"]), person)
     return result
 
 
@@ -207,11 +222,11 @@ def _capture_contact_details(text: str) -> str:
     return text
 
 
-PENDING_AUTO_WINDOW_S = 30 * 60   # tyle czasu od wklejenia maila serwer sam podpina osobe do firmy
+PENDING_AUTO_WINDOW_S = 15 * 60   # tyle czasu od wklejenia maila serwer sam podpina osobe do firmy
 
 
 def _auto_pending_token() -> str | None:
-    """Token jedynej nieprzypisanej osoby z maila wklejonego w ostatnich 30 minutach (gdy jest ich wiecej: brak, bo
+    """Token jedynej nieprzypisanej osoby z maila wklejonego w ostatnich 15 minutach (gdy jest ich wiecej: brak, bo
     nie wiadomo, ktora jest wlasciwa). Zabezpieczenie na wypadek, gdyby model nie przekazal parametru person."""
     now = time.monotonic()
     with _pending_lock:
@@ -251,24 +266,11 @@ def attach_person(person: object, contact_id: int) -> dict:
     return {"linked": True, "created": created, "person_token": person_token(pid)}
 
 
-def pseudonymize_mail(text: str, domains: list[str]) -> str:
-    """Pseudonimizacja maila z promptu zapytanie_z_maila. Jak pseudonymize_text, a dodatkowo e-mail i telefon nieznanej
-    osoby zapisuje jako osobe oczekujaca (COTn). Gdy domena nadawcy wskazuje dokladnie jedna istniejaca firme, osoba
-    jest od razu podpinana pod nia (bez udzialu modelu) i w tekscie dostaje token COn."""
-    out = pseudonymize_text(text, capture_pending=True)
-    nums = sorted(set(re.findall(r"\bCOT(\d{1,9})\b", out)))
-    if not nums:
-        return out
-    firm_ids: set[int] = set()
-    for d in domains:
-        firm_ids |= {c["contact_id"] for c in db.find_contacts_by_domain(d)}
-    if len(firm_ids) == 1:
-        cid = next(iter(firm_ids))
-        for n in nums:
-            res = attach_person(f"COT{n}", cid)
-            if res.get("person_token"):
-                out = re.sub(rf"\bCOT{n}\b", res["person_token"], out)
-    return out
+def pseudonymize_mail(text: str, domains: list[str] | None = None) -> str:
+    """Pseudonimizacja maila z promptu zapytanie_z_maila. Jak pseudonymize_text, a dodatkowo pierwszy nieznany e-mail
+    i telefon z maila zapisuje jako osobe oczekujaca (COTn). Osoba trafia do bazy dopiero przy utworzeniu NOWEJ firmy
+    (create_contact); dla firmy, ktora juz istnieje, nic sie nie tworzy. Parametr domains zostaje dla zgodnosci."""
+    return pseudonymize_text(text, capture_pending=True)
 
 
 def firms_in_text(text: str) -> list[str]:
@@ -384,16 +386,10 @@ def _save_inquiry_impl(contact: object, city: object = None, guests_count: objec
 def save_inquiry(contact: object, city: object = None, guests_count: object = None,
                  catering_tier: object = None, tech_package: object = None, discount: object = None,
                  event_date: object = None, suggested_venue_id: object = None, inquiry_id: object = None,
-                 outdoor: object = None, sells_alcohol: object = None, music: object = None,
-                 person: object = None) -> dict:
-    """Zapisuje zapytanie (patrz _save_inquiry_impl) i, gdy podano token osoby z maila (COTn), podpina ja pod firme."""
-    result = _save_inquiry_impl(contact, city, guests_count, catering_tier, tech_package, discount, event_date,
-                                suggested_venue_id, inquiry_id, outdoor, sells_alcohol, music)
-    auto = person in (None, "") and inquiry_id in (None, "")      # automat tylko przy nowym zapytaniu
-    token = _auto_pending_token() if auto else person
-    if token not in (None, ""):
-        result["person"] = {**attach_person(token, parse_contact_token(contact)), **({"auto": True} if auto else {})}
-    return result
+                 outdoor: object = None, sells_alcohol: object = None, music: object = None) -> dict:
+    """Zapisuje zapytanie klienta (osoby kontaktowej nie tworzy: robi to create_contact przy nowej firmie)."""
+    return _save_inquiry_impl(contact, city, guests_count, catering_tier, tech_package, discount, event_date,
+                              suggested_venue_id, inquiry_id, outdoor, sells_alcohol, music)
 
 
 def _pl_date(iso: str | None) -> str:
