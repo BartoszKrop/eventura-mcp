@@ -28,7 +28,7 @@ Projekt zaliczeniowy „Budowa i wykorzystanie systemów AI” (224390).
    Skrypt sam: zapisze `.env` z adresem wspólnej bazy online (Supabase) z pliku `data/shared_db_url.txt`, doda serwer `eventura` do konfiguracji Claude Desktop (zachowa inne serwery) i sprawdzi połączenie. Na końcu wypisze `GOTOWE`. Gdy w pliku nie ma adresu bazy, skrypt utworzy lokalną bazę SQLite z danymi demo i też zadziała.
 4. Zamknij Claude Desktop całkiem (Windows: ikona w zasobniku → Quit, Mac: Cmd+Q) i uruchom ponownie. W nowym czacie wpisz: `Przygotuj ofertę dla Acme Software`. Serwer `eventura` jest pod „+” przy polu czatu (nie w „Plugins”). PDF-y trafiają do `output/`.
 
-Opcjonalnie sprawdź kod bez Claude Desktop: `uv run --group dev pytest` (oczekiwane `321 passed`) i `uv run python scripts/demo_client.py`.
+Opcjonalnie sprawdź kod bez Claude Desktop: `uv run --group dev pytest` (oczekiwane `324 passed`) i `uv run python scripts/demo_client.py`.
 
 ### Dostępy
 
@@ -83,7 +83,7 @@ Strona `docs/crm/index.html` (zakładki: Zapytania, Firmy, Sale, Osoby) czyta i 
 
 Aktualne dane (sale, firmy, zapytania, oferty) są we wspólnej bazie online w Supabase i można je tu przeglądać bez instalowania czegokolwiek. Baza została wypełniona przykładowymi danymi z `scripts/seed_db.py`.
 
-Identyfikatory: firma (Customer) = `Cn` (zapytanie `Cn_m`), osoba kontaktowa (Contact) = `COn`, gdzie n to `contact_persons.id`. Dane osoby (imię, nazwisko, telefon, e-mail) leżą w `contact_persons` i są używane wyłącznie po stronie serwera: (1) pseudonimizacja maila zamienia znane dane osoby na `COn`, zanim tekst trafi do modelu; (2) generowanie oferty i umowy wstawia dane pierwszej osoby firmy do PDF, a bez osoby w CRM zostają kropki. Model nigdy nie dostaje tych danych, a żadne narzędzie nie przyjmuje tokenu `COn`. Gdy w mailu jest e-mail lub telefon nieznanej osoby, serwer zapisuje je tymczasowo pod tokenem `COTn` (osoba jeszcze bez firmy) i podpina do firmy, gdy ta istnieje: od razu, jeśli domena nadawcy wskazuje jedną firmę, albo po `create_contact` / `save_inquiry` z parametrem `person` (sam token, bez danych). Powstaje osoba bez imienia i nazwiska, do uzupełnienia w CRM. Samo imię i nazwisko nieznanej osoby nie jest rozpoznawane.
+Identyfikatory: firma (Customer) = `Cn` (zapytanie `Cn_m`), osoba kontaktowa (Contact) = `COn`, gdzie n to `contact_persons.id`. Dane osoby (imię, nazwisko, telefon, e-mail) leżą w `contact_persons` i są używane wyłącznie po stronie serwera: (1) pseudonimizacja maila zamienia znane dane osoby na `COn`, zanim tekst trafi do modelu; (2) generowanie oferty i umowy wstawia dane pierwszej osoby firmy do PDF, a bez osoby w CRM zostają kropki. Model nigdy nie dostaje tych danych, a żadne narzędzie nie przyjmuje tokenu `COn`. Gdy w mailu jest e-mail lub telefon nieznanej osoby, serwer zapisuje je tymczasowo pod tokenem `COTn` (osoba jeszcze bez firmy) i podpina do firmy, gdy ta istnieje: od razu, jeśli domena nadawcy wskazuje jedną firmę, albo po `create_contact` / `save_inquiry` z parametrem `person` (sam token, bez danych). Powstaje osoba bez imienia i nazwiska, do uzupełnienia w CRM. Jeśli model pominie parametr `person`, serwer sam podepnie jedyną nieprzypisaną osobę z maila wklejonego w ostatnich 30 minutach (przy `create_contact` i przy nowym `save_inquiry`; przy kilku oczekujących osobach nie zgaduje). Samo imię i nazwisko nieznanej osoby nie jest rozpoznawane.
 
 ## Struktura repozytorium
 
@@ -92,7 +92,7 @@ server.py               serwer MCP (17 narzędzi, 6 zasobów, 6 promptów)
 eventura/               logika, baza (SQLite/Postgres), PDF/CSV, bezpieczeństwo
 data/                   pricing.json, policy_rules.json, policy.md, terms.md, golden_set.csv
 scripts/                seed_db, check_db, setup, approve_offer, book_venue, gdpr_requests, evaluate, demo_client
-tests/                  321 testów (logika, zbiór złoty, red teaming, protokół MCP, baza)
+tests/                  324 testów (logika, zbiór złoty, red teaming, protokół MCP, baza)
 docs/crm/               strona CRM i skrypty SQL
 docs/                   SPECYFIKACJA_MCP.md, ARCHITEKTURA_CHMUROWA.md, OPIS_ROZWIAZANIA.md
 requirements.txt        zależności (alternatywa dla uv: python -m venv .venv, pip install -r requirements.txt)

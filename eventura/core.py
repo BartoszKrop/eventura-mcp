@@ -6,6 +6,7 @@ import hashlib
 import math
 import re
 import threading
+import time
 from datetime import date, timedelta
 
 from . import db
@@ -105,8 +106,11 @@ def create_contact(company: object, role_title: object = None, email_domain: obj
                    force_new: object = False, person: object = None) -> dict:
     """Tworzy firme (patrz _create_contact_impl) i, gdy podano token osoby z maila (COTn), podpina ja pod firme."""
     result = _create_contact_impl(company, role_title, email_domain, force_new)
-    if person not in (None, "") and result.get("contact_token"):
-        result["person"] = attach_person(person, parse_contact_token(result["contact_token"]))
+    if result.get("contact_token"):
+        auto = person in (None, "")
+        token = _auto_pending_token() if auto else person
+        if token:
+            result["person"] = {**attach_person(token, parse_contact_token(result["contact_token"])), **({"auto": True} if auto else {})}
     return result
 
 
@@ -184,7 +188,8 @@ def _register_pending(email: str | None, phone: str | None) -> int:
                 p["email"], p["phone"] = p["email"] or email, p["phone"] or phone
                 return n
         _pending_seq += 1
-        _pending_persons[_pending_seq] = {"email": email, "phone": phone, "person_id": None, "contact_id": None}
+        _pending_persons[_pending_seq] = {"email": email, "phone": phone, "person_id": None, "contact_id": None,
+                                          "ts": time.monotonic()}
         return _pending_seq
 
 
@@ -200,6 +205,19 @@ def _capture_contact_details(text: str) -> str:
     if phone:
         text = text.replace(phone, token)
     return text
+
+
+PENDING_AUTO_WINDOW_S = 30 * 60   # tyle czasu od wklejenia maila serwer sam podpina osobe do firmy
+
+
+def _auto_pending_token() -> str | None:
+    """Token jedynej nieprzypisanej osoby z maila wklejonego w ostatnich 30 minutach (gdy jest ich wiecej: brak, bo
+    nie wiadomo, ktora jest wlasciwa). Zabezpieczenie na wypadek, gdyby model nie przekazal parametru person."""
+    now = time.monotonic()
+    with _pending_lock:
+        fresh = [n for n, p in _pending_persons.items()
+                 if p["person_id"] is None and now - p.get("ts", 0) <= PENDING_AUTO_WINDOW_S]
+    return f"COT{fresh[0]}" if len(fresh) == 1 else None
 
 
 def attach_person(person: object, contact_id: int) -> dict:
@@ -371,8 +389,10 @@ def save_inquiry(contact: object, city: object = None, guests_count: object = No
     """Zapisuje zapytanie (patrz _save_inquiry_impl) i, gdy podano token osoby z maila (COTn), podpina ja pod firme."""
     result = _save_inquiry_impl(contact, city, guests_count, catering_tier, tech_package, discount, event_date,
                                 suggested_venue_id, inquiry_id, outdoor, sells_alcohol, music)
-    if person not in (None, ""):
-        result["person"] = attach_person(person, parse_contact_token(contact))
+    auto = person in (None, "") and inquiry_id in (None, "")      # automat tylko przy nowym zapytaniu
+    token = _auto_pending_token() if auto else person
+    if token not in (None, ""):
+        result["person"] = {**attach_person(token, parse_contact_token(contact)), **({"auto": True} if auto else {})}
     return result
 
 

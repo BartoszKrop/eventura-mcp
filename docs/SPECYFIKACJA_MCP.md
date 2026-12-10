@@ -85,7 +85,7 @@ Wspólne zasady: pierwszeństwo `inquiry_id`, potem `company`. Firma z jednym za
 
 ## 5. Model danych
 
-Tabele: `venues`, `bookings`, `contacts`, `approvals`, `audit_log`, `inquiries`, `offers`. Kontakt = firma; `contact_id` to token `Cn`. Zapytanie ma identyfikator `Cn_m`. Dla firmy przechowywana jest znormalizowana nazwa (`company_key`) i domena służbowa e-mail (nigdy pełny adres osoby). Identyfikatory: firma (Customer) = `Cn` (zapytanie `Cn_m`), osoba kontaktowa (Contact) = `COn`, gdzie n to `contact_persons.id`. Dane osoby (imię, nazwisko, telefon, e-mail) leżą w `contact_persons` i są używane wyłącznie po stronie serwera: (1) pseudonimizacja maila zamienia znane dane osoby na `COn`, zanim tekst trafi do modelu; (2) generowanie oferty i umowy wstawia dane pierwszej osoby firmy do PDF, a bez osoby w CRM zostają kropki. Model nigdy nie dostaje tych danych, a żadne narzędzie nie przyjmuje tokenu `COn`. Gdy w mailu jest e-mail lub telefon nieznanej osoby, serwer zapisuje je tymczasowo pod tokenem `COTn` (osoba jeszcze bez firmy) i podpina do firmy, gdy ta istnieje: od razu, jeśli domena nadawcy wskazuje jedną firmę, albo po `create_contact` / `save_inquiry` z parametrem `person` (sam token, bez danych). Powstaje osoba bez imienia i nazwiska, do uzupełnienia w CRM. Samo imię i nazwisko nieznanej osoby nie jest rozpoznawane.
+Tabele: `venues`, `bookings`, `contacts`, `approvals`, `audit_log`, `inquiries`, `offers`. Kontakt = firma; `contact_id` to token `Cn`. Zapytanie ma identyfikator `Cn_m`. Dla firmy przechowywana jest znormalizowana nazwa (`company_key`) i domena służbowa e-mail (nigdy pełny adres osoby). Identyfikatory: firma (Customer) = `Cn` (zapytanie `Cn_m`), osoba kontaktowa (Contact) = `COn`, gdzie n to `contact_persons.id`. Dane osoby (imię, nazwisko, telefon, e-mail) leżą w `contact_persons` i są używane wyłącznie po stronie serwera: (1) pseudonimizacja maila zamienia znane dane osoby na `COn`, zanim tekst trafi do modelu; (2) generowanie oferty i umowy wstawia dane pierwszej osoby firmy do PDF, a bez osoby w CRM zostają kropki. Model nigdy nie dostaje tych danych, a żadne narzędzie nie przyjmuje tokenu `COn`. Gdy w mailu jest e-mail lub telefon nieznanej osoby, serwer zapisuje je tymczasowo pod tokenem `COTn` (osoba jeszcze bez firmy) i podpina do firmy, gdy ta istnieje: od razu, jeśli domena nadawcy wskazuje jedną firmę, albo po `create_contact` / `save_inquiry` z parametrem `person` (sam token, bez danych). Powstaje osoba bez imienia i nazwiska, do uzupełnienia w CRM. Jeśli model pominie parametr `person`, serwer sam podepnie jedyną nieprzypisaną osobę z maila wklejonego w ostatnich 30 minutach (przy `create_contact` i przy nowym `save_inquiry`; przy kilku oczekujących osobach nie zgaduje). Samo imię i nazwisko nieznanej osoby nie jest rozpoznawane.
 
 ## 6. Błędy i bezpieczeństwo wywołań
 
@@ -95,7 +95,7 @@ Zabezpieczenia: walidacja formatów (np. `V-XXX-NN`, token `Cn`), SQL parametryz
 
 ## 7. Uruchomienie i testy
 
-Instrukcja krok po kroku: `INSTRUKCJA_URUCHOMIENIA.md` (Windows i Mac) oraz README. Testy: `uv run pytest` (321 na SQLite). Ewaluacja i Red Teaming: `uv run python scripts/evaluate.py` (raport w `reports/evaluation_report.md`).
+Instrukcja krok po kroku: `INSTRUKCJA_URUCHOMIENIA.md` (Windows i Mac) oraz README. Testy: `uv run pytest` (324 na SQLite). Ewaluacja i Red Teaming: `uv run python scripts/evaluate.py` (raport w `reports/evaluation_report.md`).
 
 ## 8. Ograniczenia
 
