@@ -23,7 +23,7 @@ Materiał opisowy (narzędzia, progi regulaminowe, RODO, scenariusze demo, bezpi
 | **Tool** | `get_reference_documents(document)` | Regulamin, cennik, warunki umowy lub katalog sal dla agenta (Claude Desktop nie czyta zasobów sam). |
 | **Tool** | `register_approval(offer_id, role, approved_by?)` | Rejestruje zgodę managera, działu prawnego lub klienta, gdy handlowiec powie w czacie, że ją wydano. |
 | **Resource** | `policy://event`, `pricing://current`, `venues://catalog`, `legal://terms`, `contacts://directory`, `contacts://{contact_id}` | Regulamin, cennik, katalog sal, warunki współpracy, kontakty **zpseudonimizowane**. |
-| **Prompt** | `zapytanie_z_maila`, `alternatywna_sala`, `weryfikacja_formalnosci`, `przygotuj_oferte`, `przygotuj_umowe` | Procedury po polsku, w kolejności pracy; przyjmują `inquiry_id` albo nazwę firmy w polu `company`. |
+| **Prompt** | `zapytanie_z_maila`, `alternatywna_sala`, `weryfikacja_formalnosci`, `przygotuj_oferte`, `przygotuj_umowe` | Procedury po polsku, w kolejności pracy; przyjmują numer zapytania (`id_zapytania`) albo nazwę firmy (`firma`); pola mają polskie nazwy i opisy. |
 
 ### Progi regulaminowe (logika biznesowa + human-in-the-loop)
 | Próg | Skutek |

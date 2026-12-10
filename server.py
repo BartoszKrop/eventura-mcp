@@ -11,7 +11,7 @@ import functools
 import json
 import re
 import sys
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError, ToolError
@@ -451,7 +451,45 @@ _FIELDS = [
     ("discount", "Rabat (%)", "discount"),
 ]
 _FLAG_FIELDS = []  # outdoor/sells_alcohol/music usuniete z interfejsu AI
-MISSING = "(brak - do uzupelnienia)"
+MISSING = "(brak – do uzupełnienia)"
+
+# --- argumenty promptow: polskie nazwy i opisy widoczne dla handlowca w Claude Desktop ---------------------
+_P = lambda text: Field(description=text)
+A_ZAPYTANIE = Annotated[str, _P("Numer zapytania, np. C42_1 (zamiast niego możesz wpisać nazwę firmy w polu „firma”)")]
+A_FIRMA = Annotated[str, _P("Nazwa firmy klienta, np. Acme (serwer sam znajdzie jej zapytanie; gdy jest kilka, zapyta, o które chodzi)")]
+A_KONTAKT = Annotated[str, _P("Oznaczenie klienta, np. C42 (zwykle niepotrzebne, wynika z numeru zapytania)")]
+A_SALA = Annotated[str, _P("Numer sali, np. V-WAW-01 (puste: agent dobierze salę)")]
+A_DATA = Annotated[str, _P("Data wydarzenia w formacie RRRR-MM-DD, np. 2027-05-15")]
+A_GOSCIE = Annotated[str, _P("Liczba gości, np. 80")]
+A_MIASTO = Annotated[str, _P("Miasto wydarzenia, np. Kraków")]
+A_CATERING = Annotated[str, _P("Catering: podstawowy, standardowy albo premium")]
+A_TECHNIKA = Annotated[str, _P("Technika: brak, podstawowa, pełna albo hybrydowa")]
+A_RABAT = Annotated[str, _P("Rabat w procentach, np. 10 (puste: bez rabatu)")]
+A_MAIL = Annotated[str, _P("Treść maila od klienta (wklej całość)")]
+A_WYMAGANIA = Annotated[str, _P("Czego szuka klient albo dlaczego obecna sala nie pasuje (opcjonalnie)")]
+
+_TIERS = {"podstawowy": "basic", "podstawowa": "basic", "basic": "basic", "standardowy": "standard", "standardowa": "standard",
+          "standard": "standard", "premium": "premium"}
+_TECH = {"brak": "none", "bez": "none", "none": "none", "podstawowa": "basic", "podstawowy": "basic", "basic": "basic",
+         "pelna": "full", "pełna": "full", "pelny": "full", "pełny": "full", "full": "full",
+         "hybrydowa": "hybrid", "hybrydowy": "hybrid", "hybrid": "hybrid"}
+
+
+def _pl_choice(value: str, table: dict) -> str:
+    """Polska nazwa wpisana przez handlowca -> kod uzywany przez narzedzia (nieznane wartosci zostaja bez zmian)."""
+    v = (value or "").strip()
+    return table.get(v.lower(), v)
+
+
+def _pl_discount(value: str) -> str:
+    """'15 %' / '12,5' -> '15' / '12.5'."""
+    v = (value or "").strip().replace("%", "").replace(",", ".").strip()
+    return v
+
+
+def _pl_args(catering: str, technika: str, rabat: str) -> tuple[str, str, str]:
+    return _pl_choice(catering, _TIERS), _pl_choice(technika, _TECH), _pl_discount(rabat)
+
 
 COMMON_RULES = """Zasady wspolne dla wszystkich procedur:
 - Uzywaj dokladnie wartosci z bloku DANE. Brak wartosci to NIE jest 0 ani wartosc domyslna: nie zgaduj, wypisz brak i pomin tylko kroki, ktore tej wartosci wymagaja.
@@ -459,7 +497,8 @@ COMMON_RULES = """Zasady wspolne dla wszystkich procedur:
 - Gdy gosci jest wiecej niz 150, ochrona i OC sa obowiazkowe.
 - Gdy handlowiec uzupelni braki w czacie, zapisz je save_inquiry (z tym samym inquiry_id, jesli jest) i dokoncz pominiete kroki.
 - Styl: po polsku, jak doswiadczony doradca, z ktorym handlowiec rozmawia: mow wlasnymi slowami, pelnymi zdaniami, z odrobina osobowosci i wlasnej oceny (co polecasz, co cie niepokoi, co warto zrobic), a nie wypelniaj sztywnej formatki. Zwiezle i bez zbednych wstepow, bez powtarzania tych samych informacji w roznych miejscach, bez luznych dygresji niezwiazanych ze sprawa. Liczby wylacznie z narzedzi.
-- Nie licz cen samodzielnie, nie rezerwuj sal i nie przyznawaj wyjatkow od regulaminu.
+- W odpowiedziach pisz po polsku, poprawnie i naturalnie, z polskimi znakami: catering podstawowy / standardowy / premium, technika: brak / podstawowa / pełna / hybrydowa, zgoda managera, dział prawny. Angielskich kodów (basic, standard, full, hybrid, venue_id itp.) używaj tylko w wywołaniach narzędzi, nigdy w tekście dla handlowca.
+- Nie licz cen samodzielnie, nie rezerwuj sal i nie przyznawaj wyjątków od regulaminu.
 - Jesli blok DANE zaczyna sie od "WYBOR SPRAWY" albo "USTALENIE FIRMY", NAJPIERW zapytaj handlowca (wypisz opcje) i nie wywoluj zadnych narzedzi liczacych, eksportujacych ani zapisujacych do czasu odpowiedzi."""
 
 
@@ -496,14 +535,14 @@ def _company_gate(company: str) -> tuple[str, str]:
     if r == "resolved":
         iid = res["inquiry"]["inquiry_id"]
         return iid, (f"Sprawa ustalona po nazwie firmy ({res['company']}, {res['contact_token']}): jedyne zapytanie {iid}. "
-                     "Powiedz handlowcowi, ktore zapytanie wybrano.")
+                     "Powiedz handlowcowi, które zapytanie wybrano.")
     if r == "choose":
         opts = "\n".join(f"  {i}. {o}" for i, o in enumerate(res["options"], 1))
-        return "", (f"WYBOR SPRAWY WYMAGANY: firma {res['company']} ({res['contact_token']}) ma kilka zapytan:\n{opts}\n"
-                    "Wypisz je handlowcowi (z datami zapisu) i zapytaj, o ktore chodzi. Po odpowiedzi uzyj wybranego inquiry_id.")
+        return "", (f"WYBOR SPRAWY WYMAGANY: firma {res['company']} ({res['contact_token']}) ma kilka zapytań:\n{opts}\n"
+                    "Wypisz je handlowcowi (z datami zapisu) i zapytaj, o które chodzi. Po odpowiedzi użyj wybranego zapytania.")
     if r == "company_ambiguous":
         names = "; ".join(f"{c['company']} ({c['contact_token']})" for c in res["candidates"])
-        return "", f"USTALENIE FIRMY: nazwa '{company}' nie wskazuje jednej firmy. Kandydaci: {names}. Zapytaj handlowca, ktora to."
+        return "", f"USTALENIE FIRMY: nazwa '{company}' nie wskazuje jednej firmy. Kandydaci: {names}. Zapytaj handlowca, która to."
     return "", f"USTALENIE FIRMY: {res.get('instruction', 'nie znaleziono firmy')}"
 
 
@@ -516,7 +555,7 @@ def _resolve(inquiry_id: str, contact: str, manual: dict, fields: list | None = 
     company = sanitize_text(str(manual.get("company") or ""), 120)
     if not iid and company:
         iid, company_note = _company_gate(company)
-    saved, note = {}, "Parametry podaje handlowiec recznie."
+    saved, note = {}, "Parametry podaje handlowiec ręcznie."
     if iid:
         try:
             rows = core.list_inquiries(inquiry_id=iid)["inquiries"]
@@ -524,9 +563,9 @@ def _resolve(inquiry_id: str, contact: str, manual: dict, fields: list | None = 
             rows = []
         if rows:
             saved = rows[0]
-            note = f"Dane odczytane z zapisanego zapytania (list_inquiries z inquiry_id={iid}); wartosci reczne maja pierwszenstwo."
+            note = f"Dane odczytane z zapisanego zapytania {iid} (list_inquiries, inquiry_id={iid}); wartości wpisane ręcznie mają pierwszeństwo."
         else:
-            note = f"UWAGA: nie znaleziono zapytania (list_inquiries, inquiry_id={iid}). Poinformuj o tym handlowca i nie wymyslaj danych."
+            note = f"UWAGA: nie znaleziono zapytania {iid} (list_inquiries, inquiry_id={iid}). Poinformuj o tym handlowca i nie wymyślaj danych."
     if company_note:
         note = company_note + "\n" + note
     lines = []
@@ -535,11 +574,11 @@ def _resolve(inquiry_id: str, contact: str, manual: dict, fields: list | None = 
         if key == "guests_count" and value == "0":
             value = ""
         if value:
-            source = "recznie"
+            source = "ręcznie"
         elif saved.get(saved_key) is not None:
             value = saved[saved_key]
             value = ("tak" if value else "nie") if isinstance(value, bool) else f"{value:g}" if isinstance(value, float) else str(value)
-            source = "z zapytania, wczesniej zaproponowana" if key == "venue_id" else "z zapytania"
+            source = "z zapytania, wcześniej zaproponowana" if key == "venue_id" else "z zapytania"
         else:
             value, source = MISSING, ""
         lines.append(f"- {label} [{key}]: {value}" + (f" ({source})" if source else ""))
@@ -547,7 +586,7 @@ def _resolve(inquiry_id: str, contact: str, manual: dict, fields: list | None = 
     return note + "\nDANE:\n" + "\n".join(lines), contact_v, iid
 
 
-PARAMS_LINE = (f'Parametry: <sala (venue_id)> · <data> · <liczba gości> gości · <miasto> · catering <tier> · technika <pakiet> · rabat <X%> '
+PARAMS_LINE = (f'Parametry: <sala (venue_id)> · <data> · <liczba gości> gości · <miasto> · catering <podstawowy/standardowy/premium> · technika <brak/podstawowa/pełna/hybrydowa> · rabat <X%> '
                f'(brak danych: "{MISSING}")')
 
 
@@ -560,8 +599,9 @@ Kontakt: {contact or "brak"}
 Zapytanie: {iid or "brak"}"""
 
 
-@mcp.prompt(name="zapytanie_z_maila", description="Mail od klienta: ustal firme, wyciagnij parametry, dopytaj o braki, zapisz zapytanie")
-def prompt_inquiry_from_email(email_text: str, contact: str = "") -> str:
+@mcp.prompt(name="zapytanie_z_maila", description="Mail od klienta: ustal firmę, wyciągnij parametry, dopytaj o braki i zapisz zapytanie")
+def prompt_inquiry_from_email(tresc_maila: A_MAIL, kontakt: A_KONTAKT = "") -> str:
+    email_text, contact = tresc_maila, kontakt
     text = sanitize_text(email_text, 3000)
     flags = scan_for_injection(text)
     domains = companies.extract_domains(text)   # z surowego maila, zanim adresy zostana zamaskowane
@@ -611,8 +651,9 @@ def prompt_inquiry_from_email(email_text: str, contact: str = "") -> str:
 Nie eksportuj oferty bez potwierdzenia handlowca."""
 
 
-@mcp.prompt(name="alternatywna_sala", description="Inne opcje sali lub terminu: pokaze alternatywy i uzasadni, dlaczego pasuja (takze gdy obecna sala jest wolna; mozesz dopisac, czego szuka klient)")
-def prompt_backup_plan(inquiry_id: str = "", venue_id: str = "", event_date: str = "", guests_count: str = "", city: str = "", contact: str = "", company: str = "", requirements: str = "") -> str:
+@mcp.prompt(name="alternatywna_sala", description="Inne opcje sali lub terminu z uzasadnieniem, dlaczego pasują (także gdy obecna sala jest wolna; możesz dopisać, czego szuka klient)")
+def prompt_backup_plan(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", wymagania: A_WYMAGANIA = "", kontakt: A_KONTAKT = "") -> str:
+    inquiry_id, company, venue_id, event_date, guests_count, city, requirements, contact = id_zapytania, firma, id_sali, data_wydarzenia, liczba_gosci, miasto, wymagania, kontakt
     data, contact_v, iid = _resolve(inquiry_id, contact, locals())
     return f"""Handlowiec prosi o inne opcje sali dla tego wydarzenia. Powod nie ma znaczenia: sala moze byc wolna, a handlowiec po prostu uwaza, ze nie pasuje, albo chce zobaczyc, co jeszcze mozna zaproponowac klientowi. Nigdy nie odpowiadaj, ze alternatywy "nie sa potrzebne", i nie odmawiaj tylko dlatego, ze obecna sala jest dostepna.
 {data}
@@ -632,8 +673,10 @@ Kontakt: {contact_v or "brak"}
 Zapytanie: {iid or "brak"}"""
 
 
-@mcp.prompt(name="weryfikacja_formalnosci", description="Weryfikacja formalności i rabatu: wymogi formalne wg wielkości eventu, zgodność z regulaminem, ocena rabatu i mail do managera (wystarczy inquiry_id, firma albo dane ręczne; rabat można wpisać)")
-def prompt_formalities_check(inquiry_id: str = "", guests_count: str = "", city: str = "", venue_id: str = "", event_date: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", contact: str = "", company: str = "") -> str:
+@mcp.prompt(name="weryfikacja_formalnosci", description="Weryfikacja formalności i rabatu: wymogi formalne wg wielkości eventu, zgodność z regulaminem, ocena rabatu i mail do managera (wystarczy numer zapytania, nazwa firmy albo dane wpisane ręcznie; rabat można podać)")
+def prompt_formalities_check(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", catering: A_CATERING = "", technika: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
+    inquiry_id, company, guests_count, city, venue_id, event_date, contact = id_zapytania, firma, liczba_gosci, miasto, id_sali, data_wydarzenia, kontakt
+    catering_tier, tech_package, discount = _pl_args(catering, technika, rabat)
     data, contact_v, iid = _resolve(inquiry_id, contact, locals(), _FIELDS)
     return f"""Zweryfikuj formalności i rabat eventu dla klienta {contact_v or MISSING} (dla każdej wielkości: od małych po imprezy masowe).
 {data}
@@ -652,8 +695,10 @@ def prompt_formalities_check(inquiry_id: str = "", guests_count: str = "", city:
 {_footer(PARAMS_LINE + chr(10) + "Klasa wielkości: <do_50 / 51_150 / od_151 / impreza_masowa / brak danych>" + chr(10) + "Wymogi formalne: <kod: nazwa (wymagane / do ustalenia); pomiń 'nie dotyczy' poza impreza masowa>" + chr(10) + "Ochrona i OC: <osoby, netto razem, wliczone w wycenę / nie dotyczy / brak danych>" + chr(10) + "Wycena: <netto i brutto po rabacie; netto bez rabatu; marża po rabacie i bez rabatu; numery ofert OFR; albo nie policzono>" + chr(10) + "Ocena rabatu: <OK / WYMAGANA ZGODA MANAGERA / NIEKOMPLETNA>; maks. rabat bez zgody: <procent, cena netto, reguła ograniczająca (P1/P2) albo brak>" + chr(10) + "Zgody ręczne: <weryfikacja prawna (P4), zgoda managera (P1/P2) albo brak>", contact_v, iid)}"""
 
 
-@mcp.prompt(name="przygotuj_oferte", description="Pełna procedura przygotowania oferty (wystarczy inquiry_id albo dane ręczne)")
-def prompt_prepare_offer(inquiry_id: str = "", contact_token: str = "", venue_id: str = "", city: str = "", event_date: str = "", guests_count: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", company: str = "") -> str:
+@mcp.prompt(name="przygotuj_oferte", description="Przygotowanie oferty z PDF: wariant rekomendowany i alternatywy (wystarczy numer zapytania, nazwa firmy albo dane wpisane ręcznie)")
+def prompt_prepare_offer(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", miasto: A_MIASTO = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", catering: A_CATERING = "", technika: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
+    inquiry_id, company, venue_id, city, event_date, guests_count, contact_token = id_zapytania, firma, id_sali, miasto, data_wydarzenia, liczba_gosci, kontakt
+    catering_tier, tech_package, discount = _pl_args(catering, technika, rabat)
     data, contact, iid = _resolve(inquiry_id, contact_token, locals())
     return f"""Przygotuj ofertę eventową B2B dla klienta {contact or MISSING}.
 {data}
@@ -679,8 +724,10 @@ Zakoncz dwiema osobnymi liniami:
 Kontakt: {contact or "brak"}
 Zapytanie: {iid or "brak"}"""
 
-@mcp.prompt(name="przygotuj_umowe", description="Projekt umowy do podpisu (wystarczy inquiry_id albo dane ręczne)")
-def prompt_prepare_contract(inquiry_id: str = "", venue_id: str = "", event_date: str = "", guests_count: str = "", catering_tier: str = "", tech_package: str = "", discount: str = "", contact: str = "", city: str = "", company: str = "") -> str:
+@mcp.prompt(name="przygotuj_umowe", description="Projekt umowy do podpisu (wystarczy numer zapytania, nazwa firmy albo dane wpisane ręcznie)")
+def prompt_prepare_contract(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", id_sali: A_SALA = "", data_wydarzenia: A_DATA = "", liczba_gosci: A_GOSCIE = "", miasto: A_MIASTO = "", catering: A_CATERING = "", technika: A_TECHNIKA = "", rabat: A_RABAT = "", kontakt: A_KONTAKT = "") -> str:
+    inquiry_id, company, venue_id, event_date, guests_count, city, contact = id_zapytania, firma, id_sali, data_wydarzenia, liczba_gosci, miasto, kontakt
+    catering_tier, tech_package, discount = _pl_args(catering, technika, rabat)
     data, contact_v, iid = _resolve(inquiry_id, contact, locals())
     return f"""Przygotuj projekt umowy do podpisu dla klienta {contact_v or MISSING}. Niczego nie wysylaj.
 {data}

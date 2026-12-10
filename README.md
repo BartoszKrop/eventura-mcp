@@ -59,10 +59,12 @@ W Claude Desktop pod „+” przy polu czatu, w sekcji serwera `eventura`:
 | Prompt | Do czego |
 |---|---|
 | `zapytanie_z_maila` | mail od klienta: ustala firmę, wyciąga dane, zapisuje zapytanie |
-| `alternatywna_sala` | inne opcje sali lub terminu z uzasadnieniem (także gdy obecna sala jest wolna; opcjonalne pole `requirements`: czego szuka klient) |
+| `alternatywna_sala` | inne opcje sali lub terminu z uzasadnieniem (także gdy obecna sala jest wolna; opcjonalne pole `wymagania`: czego szuka klient) |
 | `weryfikacja_formalnosci` | wymogi formalne, zgodność z regulaminem, ocena rabatu i gotowy mail do managera |
 | `przygotuj_oferte` | oferta PDF: wariant rekomendowany, do 2 alternatyw, spersonalizowany opis |
 | `przygotuj_umowe` | projekt umowy do podpisu (zablokowany do zgody managera i działu prawnego, gdy są wymagane) |
+
+Pola promptów mają polskie nazwy i opisy: `id_zapytania` (albo `firma`), `id_sali`, `data_wydarzenia`, `liczba_gosci`, `miasto`, `catering` (podstawowy / standardowy / premium), `technika` (brak / podstawowa / pełna / hybrydowa), `rabat`, `tresc_maila`.
 
 Narzędzie `get_reference_documents` pozwala agentowi czytać regulamin, cennik, warunki umowy i katalog sal (zasoby `policy://…` są dla człowieka).
 
