@@ -45,16 +45,16 @@ def test_closed_company_event_is_not_mass_event_but_flagged():
     assert not r["mass_event"] and any("prawn" in n for n in r["notes"])
 
 
-def test_unknown_outdoor_is_flagged():
+def test_unknown_outdoor_is_not_mentioned():
     r = required_formalities(400)
-    assert r["mass_event"] and any("plener" in n.lower() for n in r["notes"])
+    assert r["mass_event"] and not any("plener" in n.lower() for n in r["notes"])
 
 
 def test_alcohol_and_music_flags():
     r = required_formalities(40, outdoor=False, sells_alcohol=True, music=True)
     assert {"F4", "F5"} <= codes(r)
     unknown = required_formalities(40, outdoor=False)
-    assert {"F4", "F5"} <= codes(unknown, None)
+    assert not {"F4", "F5"} & {i["code"] for i in unknown["items"]}   # brak flagi nie tworzy pozycji "do ustalenia"
 
 
 def test_formalities_wired_into_policy_for_every_size():

@@ -529,6 +529,7 @@ COMMON_RULES = """Zasady wspolne dla wszystkich procedur:
 - Styl: po polsku, jak doswiadczony doradca, z ktorym handlowiec rozmawia: mow wlasnymi slowami, pelnymi zdaniami, z odrobina osobowosci i wlasnej oceny (co polecasz, co cie niepokoi, co warto zrobic), a nie wypelniaj sztywnej formatki. Zwiezle i bez zbednych wstepow, bez powtarzania tych samych informacji w roznych miejscach, bez luznych dygresji niezwiazanych ze sprawa. Liczby wylacznie z narzedzi.
 - Daty w tekście dla handlowca pisz po polsku jako dd-mm-rrrr (np. 15-05-2027); w wywołaniach narzędzi używaj formatu RRRR-MM-DD.
 - W odpowiedziach pisz po polsku, poprawnie i naturalnie, z polskimi znakami: catering podstawowy / standardowy / premium, wsparcie techniczne: brak / podstawowe / pełne / hybrydowe, zgoda managera, dział prawny. Angielskich kodów (basic, standard, full, hybrid, venue_id itp.) używaj tylko w wywołaniach narzędzi, nigdy w tekście dla handlowca.
+- Nie opisuj, czego nie robisz ani czego nie zrobisz (np. "nie przekonuje", "nie bede", "nic nie zostalo wyslane"): po prostu to rob albo pomijaj w milczeniu.
 - Nie licz cen samodzielnie, nie rezerwuj sal (rezerwacja tylko w procedurze utworz_rezerwacje, po umowie) i nie przyznawaj wyjątków od regulaminu.
 - Jesli blok DANE zaczyna sie od "WYBOR SPRAWY" albo "USTALENIE FIRMY", NAJPIERW zapytaj handlowca (wypisz opcje) i nie wywoluj zadnych narzedzi liczacych, eksportujacych ani zapisujacych do czasu odpowiedzi."""
 
@@ -687,7 +688,7 @@ def prompt_inquiry_from_email(mail: A_MAIL, id_firmy: A_ID_FIRMY = "") -> str:
    powstac dla kazdego obsluzonego maila, zeby mozna go bylo pozniej uzyc (recznie wpisac lub wskazac) w
    przygotuj_oferte lub weryfikacja_formalnosci zamiast ponownie wpisywac te same dane.
 6. {_footer("Firma: <nazwa z maila albo (nieznana)>" + chr(10) + PARAMS_LINE.replace("rabat <X%>", "rabat <X% z maila albo brak>") + chr(10) + "Rabat: <brak w mailu / X% mieści się w limicie / X% przekracza limit: wymaga konsultacji z managerem, użyj procedury weryfikacja_formalnosci; bez szczegółów>" + chr(10) + "Wycena orientacyjna: <najlepsza sala i netto bez rabatu albo nie policzono>", "<token Cn>", "<inquiry_id>")}
-Nie eksportuj oferty bez potwierdzenia handlowca."""
+W tej procedurze NIE generujesz oferty ani umowy (to osobne procedury) i ich nie zapowiadasz: nie pisz, ze ofertę wyeksportujesz po potwierdzeniu, ani co zrobisz dalej."""
 
 
 @mcp.prompt(name="alternatywna_sala", description="Inne opcje sali lub terminu z uzasadnieniem, dlaczego pasują (także gdy obecna sala jest wolna; możesz dopisać, czego szuka klient)")
@@ -757,7 +758,7 @@ Kroki:
 
 Odpowiedz jak doradca, ktory rozmawia z handlowcem: pelnymi zdaniami, cieplo i konkretnie, a NIE wypelniona formatka ani raport z pol. Bez tabeli regulaminowej i bez naglowkow typu "Status". Kolejnosc:
 - Przy BLOKADZIE (krok 4): zamiast rekomendacji napisz 2-3 zdania o tym, co blokuje i dlaczego (z liczbami), pokaz krotko wycene i zapytaj, czy manager zatwierdzil; pomin alternatywy i zachwalanie sali.
-- Gdy oferta powstaje: na start 2-3 zdania, co proponujesz klientowi i dlaczego (pojemnosc, termin, cena, dopasowanie do tego, czego klient chce). Jesli handlowiec sam wskazal te sale albo zostala wczesniej zaproponowana w rozmowie lub zapytaniu, NIE przekonuj do niej ponownie: napisz krotko, ze oferta jest dla tej sali, i skup sie na tym, co nowe (wycena, wariant alternatywny). Sale zachwalaj tylko wtedy, gdy sam ja wybrales.
+- Gdy oferta powstaje: na start 2-3 zdania, co proponujesz klientowi i dlaczego (pojemnosc, termin, cena, dopasowanie do tego, czego klient chce). Jesli handlowiec sam wskazal te sale albo zostala wczesniej zaproponowana w rozmowie lub zapytaniu, nie rozpisuj sie o jej zaletach: napisz krotko, dla jakiej sali jest oferta, i skup sie na tym, co nowe (wycena, wariant alternatywny), bez komentarza, ze sali nie zachwalasz. Sale zachwalaj tylko wtedy, gdy sam ja wybrales.
 - Krotka lista wyceny: netto, brutto, marza, rabat (jesli jest) i numer OFR. Przy rabacie dodaj, ile wynosi cena bez rabatu.
 - Alternatywy: po jednym zdaniu na alternatywe (sala, cena, o ile taniej lub drozej). Gdy nic poza rekomendowana nie jest wolne, powiedz to jednym zdaniem; gdy serwer pominal alternatywe, napisz dlaczego.
 - Plik: gdzie jest oferta (sciezka) albo, przy blokadzie, dlaczego jej nie wyeksportowales.

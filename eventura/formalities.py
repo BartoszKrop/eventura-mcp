@@ -1,8 +1,9 @@
 """Wymogi formalne zalezne od wielkosci i charakteru eventu (modul DEMONSTRACYJNY, nie porada prawna).
 
 Progi (gosci):  do 50 - brak szczegolnych formalnosci | 51-150 - zabezpieczenie ppoz. po stronie organizatora |
-od 151 - ochrona i OC (regula P3) | impreza masowa: od 300 w budynku, od 1000 w plenerze.
-Flagi: plener, sprzedaz alkoholu, muzyka, wydarzenie publiczne (otwarte dla osob z zewnatrz).
+od 151 - ochrona i OC (regula P3) | impreza masowa: od 300 gosci.
+Pozycje F4/F5 (alkohol, muzyka) i prog dla plenerow pojawiaja sie tylko, gdy odpowiednia flaga jest jawnie ustawiona;
+brak flagi nie tworzy pozycji "do ustalenia". Flaga wydarzenia publicznego: otwarte dla osob z zewnatrz.
 Do potwierdzenia z prawnikiem: prog 300 vs 500 w budynku (zrodla sie roznia) i status zamknietego eventu firmowego."""
 from __future__ import annotations
 
@@ -62,22 +63,16 @@ def required_formalities(guests: int, outdoor: bool | None = None, sells_alcohol
                                f"próg {limit} gości ({'plener' if outdoor else 'budynek'})"
                                + ("; nie wiadomo, czy wydarzenie jest publiczne: potwierdź" if public_event is None else ""),
                                f"wniosek min. {cfg['mass_event_application_days']} dni wcześniej"))
-    if outdoor is None and guests >= cfg["mass_event_building_guests"]:
-        notes.append(f"Nie podano, czy event jest w plenerze: dla plenerów próg imprezy masowej to {cfg['mass_event_open_air_guests']} gości.")
     if not outdoor and cfg["mass_event_building_guests"] <= guests:
-        notes.append("Próg w budynku (300) bywa podawany inaczej (np. 500): do potwierdzenia z działem prawnym.")
+        notes.append("Próg imprezy masowej (300 gości) bywa podawany inaczej (np. 500): do potwierdzenia z działem prawnym.")
 
     if sells_alcohol:
         items.append(_item("F4", "Jednorazowe zezwolenie gminy na sprzedaż alkoholu (jeśli sprzedaż nie odbywa się na koncesji obiektu)", True,
                            "sprzedaż alkoholu na evencie"))
-    elif sells_alcohol is None:
-        items.append(_item("F4", "Zezwolenie na sprzedaż alkoholu", None, "nie podano, czy będzie sprzedaż alkoholu"))
 
     if music:
         items.append(_item("F5", "Opłaty za publiczne odtwarzanie muzyki (organizacje zbiorowego zarządzania, np. ZAiKS, STOART)", True,
                            "muzyka na evencie"))
-    elif music is None:
-        items.append(_item("F5", "Licencje muzyczne", None, "nie podano, czy będzie muzyka"))
 
     if outdoor:
         notes.append("Plener: zgoda zarządcy terenu i plan awaryjny na pogodę (do potwierdzenia).")

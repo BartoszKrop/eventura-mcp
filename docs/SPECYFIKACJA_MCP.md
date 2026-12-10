@@ -53,7 +53,7 @@ Przy blokadzie P1/P2 eksport oferty i umowy jest odmawiany (`MANAGER_APPROVAL_RE
 
 ### Wymogi formalne wg wielkości (moduł demonstracyjny, nie porada prawna)
 
-Do 50 gości: brak dodatkowych. 51–150: instrukcja ppoż. organizatora. Od 151: ochrona i OC. Impreza masowa: od 300 gości w budynku i od 1 000 w plenerze, zezwolenie gminy, wniosek min. 30 dni wcześniej. Flagi: plener, alkohol, muzyka, event publiczny. Progi do potwierdzenia przez Osobę 2.
+Do 50 gości: brak dodatkowych. 51–150: instrukcja ppoż. organizatora. Od 151: ochrona i OC. Impreza masowa: od 300 gości, zezwolenie gminy, wniosek min. 30 dni wcześniej. Event publiczny czy zamknięty firmowy: status do potwierdzenia z działem prawnym. Progi do potwierdzenia przez Osobę 2.
 
 ## 3. Zasoby (MCP Resources)
 

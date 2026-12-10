@@ -22,9 +22,9 @@
 | do 50 | brak szczególnych formalności |
 | 51-150 | zabezpieczenie przeciwpożarowe po stronie organizatora |
 | od 151 | ochrona i OC (P3) |
-| od 300 w budynku, od 1000 w plenerze | impreza masowa: zezwolenie gminy (wniosek min. 30 dni wcześniej), opinie służb |
+| od 300 | impreza masowa: zezwolenie gminy (wniosek min. 30 dni wcześniej), opinie służb |
 
-Dodatkowo: sprzedaż alkoholu (zezwolenie gminy) i muzyka (opłaty za publiczne odtwarzanie). Asystent wypisuje te wymogi, ale nie decyduje o ich spełnieniu; progi i status zamkniętych eventów firmowych potwierdza dział prawny.
+Asystent wypisuje te wymogi, ale nie decyduje o ich spełnieniu; progi i status zamkniętych eventów firmowych potwierdza dział prawny.
 
 ## 3. Statusy oferty
 - **FINAL**: brak wymagań lub wszystkie wymagane zgody zarejestrowane.

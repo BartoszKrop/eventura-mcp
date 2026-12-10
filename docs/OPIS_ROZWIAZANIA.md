@@ -45,9 +45,9 @@ Moduł **demonstracyjny, nie porada prawna**; progi w `data/policy_rules.json`. 
 | do 50 | brak szczególnych formalności |
 | 51–150 | zabezpieczenie przeciwpożarowe po stronie organizatora |
 | od 151 | ochrona i OC (reguła P3, doliczane w wycenie) |
-| od 300 w budynku, od 1000 w plenerze | impreza masowa: zezwolenie gminy, wniosek min. 30 dni wcześniej, opinie służb |
+| od 300 | impreza masowa: zezwolenie gminy, wniosek min. 30 dni wcześniej, opinie służb |
 
-Do potwierdzenia z działem prawnym: próg 300 vs 500 w budynku (źródła się różnią) i status zamkniętego eventu firmowego.
+Do potwierdzenia z działem prawnym: próg 300 vs 500 (źródła się różnią) i status zamkniętego eventu firmowego.
 
 ### Firmy i wybór sprawy
 **Kontakt = firma**: `contact_id` (token `Cn`) identyfikuje firmę; osoba kontaktowa (`COn`) jest osobnym rekordem w `contact_persons`, uzupełnianym w CRM. Nazwa firmy z maila jest normalizowana (`company_key`: małe litery, bez polskich znaków, interpunkcji i form prawnych), więc „ACME Software sp. z o.o.” i „Acme Software” to ta sama firma. `zapytanie_z_maila` woła `find_company` (z domeną służbową nadawcy, nigdy z całym adresem) i dopiero potem zapisuje zapytanie. Przy wątpliwości agent pyta, nie zgaduje. W bazie zostaje tylko domena e-mail firmy, nie adres osoby.
