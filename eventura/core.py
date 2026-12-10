@@ -316,10 +316,70 @@ def record_export(prep: dict, file_info: dict, kind: str) -> None:
         iid = prep["file_stem"] if INQUIRY_ID_RE.fullmatch(prep["file_stem"]) else None
         c = prep["calc"]
         db.record_offer(c["offer_id"], iid, prep["contact_id"], kind, version, stem + "." + file_info["format"],
-                        prep["status"], c["net_price"], c["guests_count"], prep.get("event_date"))
+                        prep["status"], c["net_price"], c["guests_count"], prep.get("event_date"), c["venue"]["venue_id"])
     except Exception as e:  # noqa: BLE001
         import sys
         print(f"[WARN] offer registry write failed: {type(e).__name__}", file=sys.stderr)
+
+
+def create_booking(inquiry_id: object, status: object = "confirmed") -> dict:
+    """Rezerwacja sali w kalendarzu (tabela bookings), dopiero PO wygenerowaniu umowy do tego zapytania.
+    Sala i termin pochodza z ostatniej wygenerowanej umowy, nie od modelu. Nigdy nie nadpisuje istniejacej rezerwacji."""
+    if not isinstance(inquiry_id, str) or not INQUIRY_ID_RE.fullmatch(inquiry_id.strip()):
+        raise ToolInputError("INVALID_INQUIRY_ID", "oczekiwano formatu Cn_m, np. C43_1")
+    iid = inquiry_id.strip()
+    st = validate_choice(status, ["confirmed", "hold"], "INVALID_STATUS", "status")
+    rows = db.list_inquiries(inquiry_id=iid)
+    if not rows:
+        raise ToolInputError("INQUIRY_NOT_FOUND", f"brak zapytania {iid}. Sprawdz numer (list_inquiries)")
+    inquiry = rows[0]
+
+    contracts = db.list_offers(inquiry_id=iid, kind="contract", limit=1)
+    if not contracts:
+        raise ToolInputError(
+            "CONTRACT_REQUIRED",
+            f"dla zapytania {iid} nie wygenerowano jeszcze umowy, wiec nie mozna zarezerwowac sali. "
+            "Najpierw przygotuj umowe (procedura przygotuj_umowe); rezerwacje utworzysz po jej wygenerowaniu.",
+        )
+    contract = contracts[0]
+    venue_id = contract.get("venue_id")
+    if not venue_id:
+        raise ToolInputError(
+            "CONTRACT_VENUE_UNKNOWN",
+            f"umowa {contract['file_name']} nie ma zapisanej sali (powstala przed dodaniem rezerwacji albo baza wymaga "
+            "aktualizacji: scripts/supabase_roles.sql). Wygeneruj umowe ponownie (przygotuj_umowe), a potem utworz rezerwacje.",
+        )
+    day = contract.get("event_date") or inquiry.get("event_date")
+    if not day:
+        raise ToolInputError(
+            "EVENT_DATE_MISSING",
+            f"ani umowa {contract['file_name']}, ani zapytanie {iid} nie maja daty wydarzenia. Ustal date z handlowcem, "
+            "zapisz ja (save_inquiry) i wygeneruj umowe ponownie, a potem utworz rezerwacje.",
+        )
+    day = validate_event_date(day, db.today())
+    venue = db.get_venue(venue_id)
+    if venue is None:
+        raise ToolInputError("VENUE_NOT_FOUND", f"nie ma sali {venue_id}")
+
+    taken = db.booking_status(venue_id, day)
+    if taken or not db.create_booking_if_free(venue_id, day, st):
+        taken = taken or db.booking_status(venue_id, day) or "confirmed"
+        raise ToolInputError(
+            "VENUE_UNAVAILABLE",
+            f"sala {venue_id} jest juz niedostepna {day} ({_status_label(taken)}); rezerwacji nie utworzono. "
+            "Uzyj check_venue_availability, aby znalezc wolny termin, albo alternatywna_sala.",
+        )
+    return {
+        "booked": True,
+        "inquiry_id": iid,
+        "venue": {"venue_id": venue_id, "name": venue["name"], "city": venue["city"]},
+        "event_date": day,
+        "status": st,
+        "status_label": _status_label(st),
+        "contract_file": contract["file_name"],
+        "contract_version": contract["version"],
+        "next_step": "Rezerwacja zapisana w kalendarzu sal: sala jest od teraz niedostepna w tym dniu (search_venues, check_venue_availability).",
+    }
 
 
 def _offer_view(o: dict) -> dict:

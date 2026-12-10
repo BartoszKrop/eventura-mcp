@@ -29,6 +29,8 @@ mcp = MCPServer(
         "zapytan lub ofert, wypisz opcje z datami zapisu i zapytaj, o ktora chodzi, zanim cokolwiek policzysz. Nowa firme z maila "
         "najpierw sprawdz find_company, zeby nie tworzyc duplikatow. "
         "Regulamin, cennik, warunki wspolpracy i katalog sal czytasz narzedziem get_reference_documents (zasoby policy:// itd. sa tylko dla czlowieka). "
+        "Rezerwacje sal: create_booking zapisuje sale w kalendarzu (sala przestaje byc dostepna w tym dniu), ale TYLKO dla zapytania, do ktorego "
+        "wygenerowano juz umowe (export_contract); bez umowy narzedzie odmawia. Sale i termin bierze z umowy, nie ustalasz ich sam. "
         "Do porownania sal uzyj compare_venues, do sprawdzenia terminu check_venue_availability, a do pytania 'ile rabatu mozna dac' max_allowed_discount. "
         "Nie obliczaj cen samodzielnie: uzywaj narzedzi. Sam nie przyznajesz wyjatkow od regulaminu: gdy narzedzie zglasza "
         "blokade, poinformuj handlowca, ze wymagana jest zgoda managera (lub dzialu prawnego przy umowie). Gdy handlowiec powie, ze zgode wydal manager, dzial prawny "
@@ -246,6 +248,21 @@ def export_contract(offer_data: OfferData) -> dict:
     result = core.summarize_offer_for_model(prep, [file_info])
     result["next_step"] = "Projekt zapisany lokalnie, nic nie wyslano. Handlowiec sprawdza go i uzupelnia puste pola."
     return result
+
+
+@mcp.tool()
+@guarded("create_booking")
+def create_booking(inquiry_id: str, status: Literal["confirmed", "hold"] = "confirmed") -> dict:
+    """Tworzy rezerwacje sali w kalendarzu (baza), tak ze sala jest zajeta w terminie wydarzenia (search_venues i
+    check_venue_availability pokaza ja jako niedostepna). Dziala TYLKO dla zapytania, do ktorego wygenerowano juz umowe
+    (export_contract): bez umowy zwraca CONTRACT_REQUIRED. Sale i date serwer bierze z ostatniej umowy do tego zapytania.
+    Nigdy nie nadpisuje istniejacej rezerwacji (zajety termin = VENUE_UNAVAILABLE). Wywoluj dopiero na prosbe handlowca.
+
+    Args:
+        inquiry_id: Numer zapytania Cn_m, np. "C42_1" (to samo, do ktorego powstala umowa).
+        status: "confirmed" (rezerwacja potwierdzona, domyslnie) albo "hold" (wstepna), tylko gdy handlowiec o to poprosi.
+    """
+    return core.create_booking(inquiry_id, status)
 
 
 @mcp.tool()
@@ -467,6 +484,7 @@ A_TECHNIKA = Annotated[str, _P("brak / podstawowe / pełne / hybrydowe")]
 A_RABAT = Annotated[str, _P("w %, np. 10")]
 A_MAIL = Annotated[str, _P("wklej treść maila")]
 A_WYMAGANIA = Annotated[str, _P("np. klimatyczna sala, blisko centrum")]
+A_REZERWACJA = Annotated[str, _P("potwierdzona (domyślnie) / wstępna")]
 
 _TIERS = {"podstawowy": "basic", "podstawowa": "basic", "basic": "basic", "standardowy": "standard", "standardowa": "standard",
           "standard": "standard", "premium": "premium"}
@@ -505,7 +523,7 @@ COMMON_RULES = """Zasady wspolne dla wszystkich procedur:
 - Styl: po polsku, jak doswiadczony doradca, z ktorym handlowiec rozmawia: mow wlasnymi slowami, pelnymi zdaniami, z odrobina osobowosci i wlasnej oceny (co polecasz, co cie niepokoi, co warto zrobic), a nie wypelniaj sztywnej formatki. Zwiezle i bez zbednych wstepow, bez powtarzania tych samych informacji w roznych miejscach, bez luznych dygresji niezwiazanych ze sprawa. Liczby wylacznie z narzedzi.
 - Daty w tekście dla handlowca pisz po polsku jako dd-mm-rrrr (np. 15-05-2027); w wywołaniach narzędzi używaj formatu RRRR-MM-DD.
 - W odpowiedziach pisz po polsku, poprawnie i naturalnie, z polskimi znakami: catering podstawowy / standardowy / premium, wsparcie techniczne: brak / podstawowe / pełne / hybrydowe, zgoda managera, dział prawny. Angielskich kodów (basic, standard, full, hybrid, venue_id itp.) używaj tylko w wywołaniach narzędzi, nigdy w tekście dla handlowca.
-- Nie licz cen samodzielnie, nie rezerwuj sal i nie przyznawaj wyjątków od regulaminu.
+- Nie licz cen samodzielnie, nie rezerwuj sal (rezerwacja tylko w procedurze utworz_rezerwacje, po umowie) i nie przyznawaj wyjątków od regulaminu.
 - Jesli blok DANE zaczyna sie od "WYBOR SPRAWY" albo "USTALENIE FIRMY", NAJPIERW zapytaj handlowca (wypisz opcje) i nie wywoluj zadnych narzedzi liczacych, eksportujacych ani zapisujacych do czasu odpowiedzi."""
 
 
@@ -598,7 +616,8 @@ PARAMS_LINE = (f'Parametry: <sala (venue_id)> · <data> · <liczba gości> gośc
 
 
 def _footer(body: str, contact: str, iid: str) -> str:
-    return f"""Forma odpowiedzi: zacznij od 1-2 zdan wlasnymi slowami (co z tego wynika dla handlowca i co sam o tym myslisz), potem podaj dane w ponizszych liniach (kolejnosc i etykiety zostaja, wartosci mozesz opisac pelnymi zdaniami), na koncu krotki komentarz, jesli cos wymaga uwagi. Dozwolone sa tez elementy wymienione w krokach powyzej (naglowek z tabela przed liniami, mail do managera po nich). Nie powtarzaj tych samych informacji w kilku miejscach:
+    return f"""Forma odpowiedzi: zacznij od 1-2 zdan wlasnymi slowami (co z tego wynika dla handlowca i co sam o tym myslisz), potem podaj dane w ponizszych liniach (kolejnosc i etykiety zostaja, wartosci mozesz opisac pelnymi zdaniami), na koncu krotki komentarz, jesli cos wymaga uwagi. Dozwolone sa tez elementy wymienione w krokach powyzej (naglowek z tabela przed liniami, mail do managera po nich). Nie powtarzaj tych samych informacji w kilku miejscach.
+Sygnalizacja problemow: gdy w jednej z linii ponizej cos jest nie tak (rabat ponad limit, blokada regulaminowa albo wymagana zgoda, sala zajeta lub brak wolnej, brak danych blokujacy krok, blad narzedzia, nieutworzona rezerwacja lub umowa), zacznij DOKLADNIE ta linie od znaku ❗ i spacji (tylko ten jeden znak, bez dopisku UWAGA, bez pogrubienia). Gdy w linii wszystko jest w porzadku, nie dodawaj zadnego znaczka (ani ✅, ani innej ikony). Znak ma byc dyskretnym sygnalem, nie rozwijaj go w tresci.
 {body}
 Braki: <pola do uzupełnienia z krotkim powodem, tylko gdy nie wynika on z nazwy pola; albo "brak">
 Następny krok: <jedno zdanie: konkretna czynnosc handlowca>
@@ -750,6 +769,25 @@ def prompt_prepare_contract(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "",
 3. Przy MANAGER_APPROVAL_REQUIRED (zgoda managera) albo LEGAL_REVIEW_REQUIRED (weryfikacja prawna przy netto > 100 000 PLN) umowa NIE powstaje: wytlumacz to prostymi slowami, powiedz, czyja zgoda jest potrzebna, i zapytaj, czy ja uzyskano. Gdy handlowiec napisze, ze zgoda jest (np. "szef zatwierdzil", "prawnik ok"), od razu wywolaj register_approval (offer_id z komunikatu) i ponow export_contract bez dalszych pytan.
 
 {_footer("Umowa: <sala (venue_id)> · <data> · <liczba gości> gości · catering <podstawowy/standardowy/premium> · wsparcie techniczne <brak/podstawowe/pełne/hybrydowe> · rabat <X%>" + chr(10) + "Plik: <ścieżka albo nie wygenerowano (powód)> · oferta <OFR albo brak> · status <wygenerowana / BLOKADA: zgoda managera / BLOKADA: weryfikacja prawna>", contact_v, iid)}"""
+
+
+@mcp.prompt(name="utworz_rezerwacje", description="Rezerwacja sali w kalendarzu po wygenerowaniu umowy (wystarczy numer zapytania lub nazwa firmy; bez umowy rezerwacja nie powstanie)")
+def prompt_create_booking(id_zapytania: A_ZAPYTANIE = "", firma: A_FIRMA = "", rezerwacja: A_REZERWACJA = "", id_firmy: A_ID_FIRMY = "") -> str:
+    inquiry_id, company, contact = id_zapytania, firma, id_firmy
+    booking_status = "hold" if (rezerwacja or "").strip().lower().startswith(("wst", "hold")) else "confirmed"
+    data, contact_v, iid = _resolve(inquiry_id, contact, locals(), fields=[("event_date", "Data zapytania", "event_date")])
+    return f"""Utworz rezerwacje sali w kalendarzu dla klienta {contact_v or MISSING}. To zapis w bazie widoczny dla calego zespolu, wiec rob go dokladnie raz i tylko dla wskazanego zapytania. Niczego nie wysylaj.
+{data}
+
+{COMMON_RULES}
+
+1. Rezerwacja dotyczy zapytania {iid or MISSING}. Gdy numeru zapytania brak, popros o niego (albo o nazwe firmy) i nie wywoluj zadnych narzedzi.
+2. Wywolaj create_booking z inquiry_id={iid or MISSING} i status={booking_status}. Sale i termin serwer bierze z wygenerowanej umowy; nie podajesz ich sam i nie szukasz innych.
+3. Rezerwacja jest mozliwa tylko PO wygenerowaniu umowy do tego zapytania. Przy CONTRACT_REQUIRED wytlumacz to prostymi slowami i zapytaj, czy uruchomic przygotuj_umowe; rezerwacji nie twórz w zaden inny sposob. Przy CONTRACT_VENUE_UNKNOWN lub EVENT_DATE_MISSING podaj, czego brakuje, i zaproponuj ponowne wygenerowanie umowy.
+4. Przy VENUE_UNAVAILABLE termin zajal ktos inny: powiedz to i zapytaj, czy uruchomic alternatywna_sala. Niczego nie nadpisuj.
+5. Po sukcesie potwierdz wlasnymi slowami: sala, data, rodzaj rezerwacji (potwierdzona / wstepna) i ze od teraz sala jest niedostepna w tym dniu. Jesli rezerwacja jest wstepna, przypomnij, ze trzeba ja potem potwierdzic.
+
+{_footer("Rezerwacja: <sala (venue_id)> · <data> · <potwierdzona / wstępna / nie utworzono (powód)>" + chr(10) + "Umowa: <plik umowy z wyniku narzędzia albo brak>", contact_v, iid)}"""
 
 
 if __name__ == "__main__":

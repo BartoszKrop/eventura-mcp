@@ -1,4 +1,5 @@
-"""Zarzadzanie kalendarzem rezerwacji sal (operacja administracyjna, NIE narzedzie MCP: agent nie rezerwuje sal).
+"""Zarzadzanie kalendarzem rezerwacji sal (operacja administracyjna: reczne dodanie, zmiana statusu i usuniecie).
+Agent tworzy rezerwacje tylko narzedziem create_booking (po wygenerowaniu umowy) i nigdy nie nadpisuje ani nie usuwa wpisow.
 
 Uzycie:
   uv run python scripts/book_venue.py list

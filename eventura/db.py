@@ -5,7 +5,7 @@ Zasady:
   zamieniane na `%s`,
 - dane biznesowe i kontakty czytane przez polaczenie TYLKO DO ODCZYTU (SQLite: mode=ro, Postgres: read_only),
 - zapis z poziomu serwera MCP: log audytowy, zapytania, kontakty (bez danych osobowych), rejestr wygenerowanych
-  dokumentow; zgody rejestruje czlowiek skryptem approve_offer.py.
+  dokumentow, zgody (register_approval) i rezerwacje sal (create_booking, dopiero po wygenerowaniu umowy).
 
 Przelacznik: DATABASE_URL ustawione (zmienna srodowiskowa albo plik .env) -> Postgres; brak -> SQLite w data/eventura.db.
 Haslo do bazy jest tylko w .env / konfiguracji Claude Desktop, nigdy w repozytorium.
@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS offers (
     net_price {REAL},
     guests_count INTEGER,
     event_date TEXT,
+    venue_id TEXT,
     created_at TEXT NOT NULL
 );
 """
@@ -222,6 +223,8 @@ def _sqlite_needs_migration(con: sqlite3.Connection) -> bool:
         return True
     if not {"company_key", "email_domain"} <= set(cols("contacts")):
         return True
+    if "venue_id" not in cols("offers"):
+        return True
     inq = cols("inquiries")
     if not {"suggested_venue_id", "outdoor", "sells_alcohol", "music"} <= set(inq):
         return True
@@ -243,6 +246,9 @@ def _migrate_sqlite(con: sqlite3.Connection) -> None:
     if backfill:
         for cid, company in con.execute("SELECT contact_id, company FROM contacts").fetchall():
             con.execute("UPDATE contacts SET company_key = ? WHERE contact_id = ?", (normalize_company(company), cid))
+
+    if "venue_id" not in cols("offers"):  # sala z umowy: potrzebna do utworzenia rezerwacji (create_booking)
+        con.execute("ALTER TABLE offers ADD COLUMN venue_id TEXT")
 
     inq = cols("inquiries")
     for name, typ in (("suggested_venue_id", "TEXT"), ("outdoor", "INTEGER"), ("sells_alcohol", "INTEGER"), ("music", "INTEGER")):
@@ -380,7 +386,8 @@ def booked_dates(venue_id: str, start: str, end: str) -> set[str]:
 
 
 def add_booking(venue_id: str, day: str, status: str = "confirmed") -> None:
-    """Operacja administracyjna (scripts/book_venue.py), NIE narzedzie MCP."""
+    """Operacja administracyjna (scripts/book_venue.py): nadpisuje status istniejacego wpisu. Agent uzywa
+    create_booking_if_free (narzedzie create_booking), ktore nigdy niczego nie nadpisuje."""
     with closing(_rw()) as con:
         con.execute(
             "INSERT INTO bookings (venue_id, event_date, status) VALUES (?,?,?) "
@@ -388,6 +395,18 @@ def add_booking(venue_id: str, day: str, status: str = "confirmed") -> None:
             (venue_id, day, status),
         )
         con.commit()
+
+
+def create_booking_if_free(venue_id: str, day: str, status: str = "confirmed") -> bool:
+    """Wstawia rezerwacje tylko wtedy, gdy sala jest wolna (True). Gdy termin jest juz zajety, nic nie zmienia (False):
+    ON CONFLICT DO NOTHING jest atomowe, wiec dwie rownoczesne proby nie nadpisza sie nawzajem."""
+    with closing(_rw()) as con:
+        cur = con.execute(
+            "INSERT INTO bookings (venue_id, event_date, status) VALUES (?,?,?) ON CONFLICT (venue_id, event_date) DO NOTHING",
+            (venue_id, day, status),
+        )
+        con.commit()
+        return cur.rowcount > 0
 
 
 def remove_booking(venue_id: str, day: str) -> bool:
@@ -576,14 +595,28 @@ def list_inquiries(contact_id: int | None = None, inquiry_id: str | None = None,
 # --- Rejestr wygenerowanych dokumentow (oferty, umowy) ---------------------------------------------
 
 def record_offer(offer_id: str, inquiry_id: str | None, contact_id: int, kind: str, version: int, file_name: str,
-                 status: str | None, net_price: float | None, guests_count: int | None, event_date: str | None) -> None:
+                 status: str | None, net_price: float | None, guests_count: int | None, event_date: str | None,
+                 venue_id: str | None = None) -> None:
+    ts = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    base = (offer_id, inquiry_id, contact_id, kind, version, file_name, status, net_price, guests_count, event_date)
     with closing(_rw()) as con:
-        con.execute(
-            "INSERT INTO offers (offer_id, inquiry_id, contact_id, kind, version, file_name, status, net_price, "
-            "guests_count, event_date, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (offer_id, inquiry_id, contact_id, kind, version, file_name, status, net_price, guests_count, event_date,
-             datetime.now(timezone.utc).isoformat(timespec="seconds")),
-        )
+        try:
+            con.execute(
+                "INSERT INTO offers (offer_id, inquiry_id, contact_id, kind, version, file_name, status, net_price, "
+                "guests_count, event_date, venue_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                base + (venue_id, ts),
+            )
+        except Exception:
+            if not con.pg:
+                raise
+            # wspolna baza Postgres sprzed dodania kolumny venue_id (admin jeszcze nie wykonal scripts/supabase_roles.sql):
+            # dokument nadal trafia do rejestru, tylko bez sali (create_booking poprosi wtedy o aktualizacje bazy)
+            con.raw.rollback()
+            con.execute(
+                "INSERT INTO offers (offer_id, inquiry_id, contact_id, kind, version, file_name, status, net_price, "
+                "guests_count, event_date, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                base + (ts,),
+            )
         con.commit()
 
 
@@ -609,7 +642,7 @@ def get_approvals(offer_id: str) -> set[str]:
 
 
 def record_approval(offer_id: str, role: str, approved_by: str) -> None:
-    """Wywolywane wylacznie z skryptu scripts/approve_offer.py (czlowiek), nigdy z narzedzia MCP."""
+    """Wywolywane z narzedzia register_approval (po oswiadczeniu handlowca) i ze skryptu scripts/approve_offer.py."""
     with closing(_rw()) as con:
         con.execute(
             "INSERT INTO approvals (offer_id, role, approved_by, ts) VALUES (?,?,?,?)",

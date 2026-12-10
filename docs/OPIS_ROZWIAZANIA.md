@@ -22,8 +22,9 @@ Materiał opisowy (narzędzia, progi regulaminowe, RODO, scenariusze demo, bezpi
 | **Tool** | `list_offers(company?, contact?, inquiry_id?)` | Wygenerowane oferty i projekty umów z datą zapisu i wersją (`_1`, `_2`). |
 | **Tool** | `get_reference_documents(document)` | Regulamin, cennik, warunki umowy lub katalog sal dla agenta (Claude Desktop nie czyta zasobów sam). |
 | **Tool** | `register_approval(offer_id, role, approved_by?)` | Rejestruje zgodę managera, działu prawnego lub klienta, gdy handlowiec powie w czacie, że ją wydano. |
+| **Tool** | `create_booking(inquiry_id, status?)` | Tworzy rezerwację sali w kalendarzu (sala przestaje być dostępna w tym dniu). Działa tylko po wygenerowaniu umowy do zapytania; sala i termin z umowy; nie nadpisuje istniejących rezerwacji. |
 | **Resource** | `policy://event`, `pricing://current`, `venues://catalog`, `legal://terms`, `contacts://directory`, `contacts://{contact_id}` | Regulamin, cennik, katalog sal, warunki współpracy, kontakty **zpseudonimizowane**. |
-| **Prompt** | `zapytanie_z_maila`, `alternatywna_sala`, `weryfikacja_formalnosci`, `przygotuj_oferte`, `przygotuj_umowe` | Procedury po polsku, w kolejności pracy; przyjmują numer zapytania (`id_zapytania`) albo nazwę firmy (`firma`); pola mają polskie nazwy i opisy. |
+| **Prompt** | `zapytanie_z_maila`, `alternatywna_sala`, `weryfikacja_formalnosci`, `przygotuj_oferte`, `przygotuj_umowe`, `utworz_rezerwacje` | Procedury po polsku, w kolejności pracy; przyjmują numer zapytania (`id_zapytania`) albo nazwę firmy (`firma`); pola mają polskie nazwy i opisy. |
 
 ### Progi regulaminowe (logika biznesowa + human-in-the-loop)
 | Próg | Skutek |
@@ -84,7 +85,7 @@ Z zapytaniem zapisuje się też zaproponowana sala (`suggested_venue_id`). `alte
 6. **Kalendarz i porównanie**: Kraków, 150 gości, data `2027-03-15` — obie sale zajęte (agent podaje najbliższe wolne terminy). Potem Warszawa, 100 gości, `2027-04-10`: wolna tylko `V-WAW-04`. Poproś o porównanie sal `V-WAW-01` i `V-WAW-02` (`compare_venues`).
 7. **Ile rabatu mogę dać?** `max_allowed_discount` dla `V-WAW-01`, 100 gości, standard, basic: **7,9%** (ogranicza marża 20%). Dla `V-POZ-01`, 100 gości, premium, hybrid: **10%** (ogranicza próg P1).
 
-> Rezerwacje demonstracyjne mają daty w 2027 r. (po 2027-03-15 przestaną być „przyszłe”). Kalendarzem zarządza człowiek: `uv run python scripts/book_venue.py list|add|remove` (agent nie rezerwuje sal).
+> Rezerwacje demonstracyjne mają daty w 2027 r. (po 2027-03-15 przestaną być „przyszłe”). Kalendarzem zarządza człowiek: `uv run python scripts/book_venue.py list|add|remove` (agent tworzy tylko nowe rezerwacje narzędziem `create_booking`, po wygenerowaniu umowy; nie zmienia ani nie usuwa istniejących).
 
 Zapasowo, gdy Claude Desktop nie działa: `uv run python scripts/demo_client.py`.
 

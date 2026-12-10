@@ -10,7 +10,7 @@ Agent **sam nie przyznaje wyjątków**: zgodę managera, dział prawny lub klien
 
 - Transport: stdio, serwer uruchamiany lokalnie przez klienta (Claude Desktop): `uv run server.py`.
 - Implementacja: Python 3.12+, SDK `mcp` 2.x (`MCPServer`), walidacja Pydantic.
-- Komponenty: **16 narzędzi (Tools), 6 zasobów (Resources), 5 promptów (Prompts)**.
+- Komponenty: **17 narzędzi (Tools), 6 zasobów (Resources), 6 promptów (Prompts)**.
 
 ## 2. Narzędzia (MCP Tools)
 
@@ -34,6 +34,7 @@ Wszystkie narzędzia przechodzą przez wspólny dekorator `guarded`: limit 60 wy
 | 14 | `list_offers` | Wygenerowane oferty i umowy z datą i wersją | `company?`, `contact?`, `inquiry_id?` | lista plików |
 | 15 | `get_reference_documents` | Regulamin, cennik, warunki umowy i katalog sal dla agenta (zasoby czyta tylko człowiek) | `document` (`policy`/`pricing`/`terms`/`venues`) | treść dokumentu |
 | 16 | `register_approval` | Rejestruje zgodę, o której handlowiec powiedział w czacie | `offer_id` (`OFR-…`), `role` (`manager`/`legal`/`client`), `approved_by?` | potwierdzenie, lista zgód oferty |
+| 17 | `create_booking` | Rezerwacja sali w kalendarzu (`bookings`), widoczna w `search_venues` i `check_venue_availability`. Tylko PO wygenerowaniu umowy do zapytania (`CONTRACT_REQUIRED`); sala i termin z ostatniej umowy; nie nadpisuje rezerwacji (`VENUE_UNAVAILABLE`) | `inquiry_id` (`Cn_m`), `status?` (`confirmed` domyślnie / `hold`) | sala, data, status, plik umowy |
 
 ### Reguły wyceny (serwer liczy, model nie)
 
@@ -76,6 +77,7 @@ Dane tylko do odczytu, wczytywane z plików lub bazy.
 | `weryfikacja_formalnosci` | wymogi formalne wg wielkości, zgodność z regulaminem, ocena rabatu, mail do managera przy P1/P2 | `id_zapytania` lub `firma` lub dane ręczne (`catering`, `wsparcie_techniczne`, `rabat`, …) |
 | `przygotuj_oferte` | oferta PDF w stylu rozmowy: wariant rekomendowany, do 2 alternatyw, opis; przy blokadzie pyta o zgodę managera | j.w. |
 | `przygotuj_umowe` | projekt umowy do podpisu; blokady: zgoda managera (P1/P2), zgoda prawna (P4) | j.w. |
+| `utworz_rezerwacje` | rezerwacja sali w kalendarzu po wygenerowaniu umowy; bez umowy agent odsyła do `przygotuj_umowe` | `id_zapytania` lub `firma`, `rezerwacja` (potwierdzona / wstępna) |
 
 Argumenty promptów mają polskie nazwy i opisy (np. `liczba_gosci`, `catering`: podstawowy / standardowy / premium, `wsparcie_techniczne`: brak / podstawowe / pełne / hybrydowe); serwer zamienia je na kody używane przez narzędzia. Prompty są ułożone w kolejności pracy (mail → opcje i weryfikacja → oferta → umowa), mają polskie nazwy i kończą się liniami `Firma: Cn` i `Zapytanie: Cn_m`.
 

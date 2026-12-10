@@ -40,11 +40,11 @@ def test_server_exposes_required_components():
     tools, resources, templates, prompts = _run(_session_calls(calls))
     assert {"search_venues", "calculate_event_cost", "validate_event_policy", "export_event_offer"} <= tools   # min. 4 narzedzia
     assert {"check_venue_availability", "compare_venues", "max_allowed_discount"} <= tools
-    assert {"save_inquiry", "list_inquiries", "create_contact", "export_contract", "register_approval"} <= tools
+    assert {"save_inquiry", "list_inquiries", "create_contact", "export_contract", "register_approval", "create_booking"} <= tools
     assert {"policy://event", "pricing://current", "venues://catalog", "legal://terms", "contacts://directory"} <= resources
     assert "contacts://{contact_id}" in templates
     assert {"przygotuj_oferte", "weryfikacja_formalnosci"} <= prompts
-    assert {"zapytanie_z_maila", "alternatywna_sala"} <= prompts
+    assert {"zapytanie_z_maila", "alternatywna_sala", "utworz_rezerwacje"} <= prompts
 
 
 def test_new_tools_work_over_protocol():
@@ -392,7 +392,7 @@ def test_prompts_have_polish_names_and_use_tool_instead_of_resources():
         return names, text
 
     names, text = _run(_session_calls(calls))
-    assert names == {"przygotuj_oferte", "weryfikacja_formalnosci", "zapytanie_z_maila", "alternatywna_sala", "przygotuj_umowe"}
+    assert names == {"przygotuj_oferte", "weryfikacja_formalnosci", "zapytanie_z_maila", "alternatywna_sala", "przygotuj_umowe", "utworz_rezerwacje"}
     assert "get_reference_documents" in text and "policy://" not in text
 
 
@@ -412,7 +412,7 @@ def test_prompts_listed_in_workflow_order():
     async def calls(s):
         return [p.name for p in (await s.list_prompts()).prompts]
 
-    assert _run(_session_calls(calls)) == ["zapytanie_z_maila", "alternatywna_sala", "weryfikacja_formalnosci", "przygotuj_oferte", "przygotuj_umowe"]
+    assert _run(_session_calls(calls)) == ["zapytanie_z_maila", "alternatywna_sala", "weryfikacja_formalnosci", "przygotuj_oferte", "przygotuj_umowe", "utworz_rezerwacje"]
 
 
 def test_prompts_render_cleanly_and_offer_differs_from_verification():
@@ -507,3 +507,45 @@ def test_prompt_accepts_polish_date_format():
         return out.messages[0].content.text
 
     assert "[event_date]: 2027-05-15" in _run(_session_calls(calls))
+
+
+def test_booking_flow_over_protocol_requires_contract_first():
+    day = "2027-05-15"
+    offer = {"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic", "contact": "C42",
+             "event_date": day}
+
+    async def calls(s):
+        iid = json.loads(_text(await s.call_tool("save_inquiry", {"contact": "C42", "city": "Warszawa", "guests_count": 80,
+                                                                  "event_date": day, "suggested_venue_id": "V-WAW-01"})))["inquiry_id"]
+        offer["inquiry_id"] = iid
+        early = await s.call_tool("create_booking", {"inquiry_id": iid})
+        free_before = json.loads(_text(await s.call_tool("check_venue_availability", {"venue_id": "V-WAW-01", "event_date": day})))
+        await s.call_tool("export_event_offer", {"offer_data": offer})
+        still = await s.call_tool("create_booking", {"inquiry_id": iid})        # sama oferta nie wystarcza
+        await s.call_tool("export_contract", {"offer_data": offer})
+        booked = await s.call_tool("create_booking", {"inquiry_id": iid})
+        free_after = json.loads(_text(await s.call_tool("check_venue_availability", {"venue_id": "V-WAW-01", "event_date": day})))
+        again = await s.call_tool("create_booking", {"inquiry_id": iid})
+        prompt = (await s.get_prompt("utworz_rezerwacje", {"id_zapytania": iid, "rezerwacja": "wstępna"})).messages[0].content.text
+        return iid, early, free_before, still, booked, free_after, again, prompt
+
+    iid, early, free_before, still, booked, free_after, again, prompt = _run(_session_calls(calls))
+    assert early.is_error and "CONTRACT_REQUIRED" in _text(early) and still.is_error and "CONTRACT_REQUIRED" in _text(still)
+    assert free_before["available"] is True
+    assert not booked.is_error and json.loads(_text(booked))["booked"] is True
+    assert free_after["available"] is False
+    assert again.is_error and "VENUE_UNAVAILABLE" in _text(again)
+    assert f"inquiry_id={iid} i status=hold" in prompt and "create_booking" in prompt and f"Zapytanie: {iid}" in prompt
+
+
+def test_prompts_flag_problem_lines_with_red_exclamation_only():
+    async def calls(s):
+        out = {}
+        for n, a in (("zapytanie_z_maila", {"mail": "Prosimy o wycene, 50 osob, rabat 21%."}), ("weryfikacja_formalnosci", {"id_zapytania": "C1_5"}),
+                     ("przygotuj_umowe", {"id_zapytania": "C1_5"}), ("utworz_rezerwacje", {"id_zapytania": "C1_5"})):
+            out[n] = (await s.get_prompt(n, a)).messages[0].content.text
+        return out
+
+    for name, text in _run(_session_calls(calls)).items():
+        assert "Sygnalizacja problemow" in text and "❗" in text, name
+        assert "ani ✅" in text, name                                   # w porzadku = brak znaczka

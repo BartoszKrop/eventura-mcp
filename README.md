@@ -63,6 +63,7 @@ W Claude Desktop pod „+” przy polu czatu, w sekcji serwera `eventura`:
 | `weryfikacja_formalnosci` | wymogi formalne, zgodność z regulaminem, ocena rabatu i gotowy mail do managera |
 | `przygotuj_oferte` | oferta PDF: wariant rekomendowany, do 2 alternatyw, spersonalizowany opis |
 | `przygotuj_umowe` | projekt umowy do podpisu (zablokowany do zgody managera i działu prawnego, gdy są wymagane) |
+| `utworz_rezerwacje` | rezerwacja sali w kalendarzu; możliwa dopiero po wygenerowaniu umowy do zapytania |
 
 Pola promptów mają polskie nazwy i opisy: `id_zapytania` (albo `firma`), `id_sali`, `data_wydarzenia` (dd-mm-rrrr), `liczba_gosci`, `miasto`, `catering` (podstawowy / standardowy / premium), `wsparcie_techniczne` (brak / podstawowe / pełne / hybrydowe), `rabat`, `mail`.
 
@@ -87,7 +88,7 @@ Dane osobowe osób kontaktowych są tylko w tabeli `contact_persons` dostępnej 
 ## Struktura repozytorium
 
 ```
-server.py               serwer MCP (16 narzędzi, 6 zasobów, 5 promptów)
+server.py               serwer MCP (17 narzędzi, 6 zasobów, 6 promptów)
 eventura/               logika, baza (SQLite/Postgres), PDF/CSV, bezpieczeństwo
 data/                   pricing.json, policy_rules.json, policy.md, terms.md, golden_set.csv
 scripts/                seed_db, check_db, setup, approve_offer, book_venue, gdpr_requests, evaluate, demo_client
