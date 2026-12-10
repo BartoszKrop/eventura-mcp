@@ -26,15 +26,15 @@ Wszystkie narzędzia przechodzą przez wspólny dekorator `guarded`: limit 60 wy
 | 6 | `max_allowed_discount` | Maksymalny rabat bez zgody managera (próg P1 i P2) | `venue_id`, `guests_count`, `catering_tier`, `tech_package` | maks. rabat % |
 | 7 | `export_event_offer` | Oferta do PDF/CSV w `output/`: wariant rekomendowany, do 2 alternatyw (ceny liczy serwer), spersonalizowany opis | `offer_data` (m.in. `description`, `recommendation_reason`, `alternative_venue_ids`), `format` | ścieżka pliku, podsumowanie, `alternatives_skipped` |
 | 8 | `export_contract` | Projekt umowy (PDF), brakujące dane jako kropki; blokowany bez wymaganych zgód | `offer_data` | ścieżka pliku, `next_step` albo `MANAGER_APPROVAL_REQUIRED` / `LEGAL_REVIEW_REQUIRED` |
-| 9 | `save_inquiry` | Zapis zapytania klienta (także częściowego) | `contact`, pola opcjonalne, flagi, `inquiry_id?` | `inquiry_id` w formacie `Cn_m` |
+| 9 | `save_inquiry` | Zapis zapytania klienta (także częściowego) | `contact`, pola opcjonalne, flagi, `inquiry_id?` | `inquiry_id` w formacie `CUn_m` |
 | 10 | `list_inquiries` | Lista zapytań | `contact?`, `inquiry_id?` | zapytania |
-| 11 | `create_contact` | Nowy kontakt = firma, bez duplikatów | `company`, `role_title?`, `email_domain?`, `force_new` | token `Cn` albo kandydaci |
+| 11 | `create_contact` | Nowy kontakt = firma, bez duplikatów | `company`, `role_title?`, `email_domain?`, `force_new` | token `CUn` albo kandydaci |
 | 12 | `find_company` | Wyszukanie firmy (domena → nazwa → podobieństwo) | `company_name?`, `email_domain?` | `match` / `candidates` / `none` |
 | 13 | `resolve_case` | Ustalenie sprawy po nazwie firmy | `company?`, `inquiry_id?`, `kind` | `resolved` / `choose` / `no_cases` / `company_ambiguous` / `company_not_found` |
 | 14 | `list_offers` | Wygenerowane oferty i umowy z datą i wersją | `company?`, `contact?`, `inquiry_id?` | lista plików |
 | 15 | `get_reference_documents` | Regulamin, cennik, warunki umowy i katalog sal dla agenta (zasoby czyta tylko człowiek) | `document` (`policy`/`pricing`/`terms`/`venues`) | treść dokumentu |
 | 16 | `register_approval` | Rejestruje zgodę, o której handlowiec powiedział w czacie | `offer_id` (`OFR-…`), `role` (`manager`/`legal`/`client`), `approved_by?` | potwierdzenie, lista zgód oferty |
-| 17 | `create_booking` | Potwierdzenie rezerwacji sali po podpisie umowy: wstępna blokada (`hold`, ⏳ w CRM) zakładana przez `export_contract` zmienia się w `confirmed` (✓). Tylko PO wygenerowaniu umowy do zapytania (`CONTRACT_REQUIRED`); sala i termin z ostatniej umowy; nie nadpisuje cudzych rezerwacji (`VENUE_UNAVAILABLE`) | `inquiry_id` (`Cn_m`) | sala, data, status, plik umowy |
+| 17 | `create_booking` | Potwierdzenie rezerwacji sali po podpisie umowy: wstępna blokada (`hold`, ⏳ w CRM) zakładana przez `export_contract` zmienia się w `confirmed` (✓). Tylko PO wygenerowaniu umowy do zapytania (`CONTRACT_REQUIRED`); sala i termin z ostatniej umowy; nie nadpisuje cudzych rezerwacji (`VENUE_UNAVAILABLE`) | `inquiry_id` (`CUn_m`) | sala, data, status, plik umowy |
 
 ### Reguły wyceny (serwer liczy, model nie)
 
@@ -65,7 +65,7 @@ Dane tylko do odczytu, wczytywane z plików lub bazy.
 | `pricing://current` | aktualny cennik i narzuty |
 | `venues://catalog` | katalog sal |
 | `legal://terms` | ogólne warunki do umowy |
-| `contacts://directory` | lista kontaktów: wyłącznie tokeny `Cn` i nazwy firm |
+| `contacts://directory` | lista kontaktów: wyłącznie tokeny `CUn` i nazwy firm |
 | `contacts://{id}` | pojedynczy kontakt (token, firma, stanowisko, domena), bez danych osobowych |
 
 ## 4. Prompty (MCP Prompts)
@@ -79,23 +79,23 @@ Dane tylko do odczytu, wczytywane z plików lub bazy.
 | `przygotuj_umowe` | projekt umowy do podpisu; blokady: zgoda managera (P1/P2), zgoda prawna (P4) | j.w. |
 | `utworz_rezerwacje` | potwierdzenie rezerwacji sali po podpisaniu umowy; bez wygenerowanej umowy agent odsyła do `przygotuj_umowe` | `id_zapytania` lub `firma` |
 
-Argumenty promptów mają polskie nazwy i opisy (np. `liczba_gosci`, `catering`: podstawowy / standardowy / premium, `wsparcie_techniczne`: brak / podstawowe / pełne / hybrydowe); serwer zamienia je na kody używane przez narzędzia. Prompty są ułożone w kolejności pracy (mail → opcje i weryfikacja → oferta → umowa), mają polskie nazwy i kończą się liniami `Firma: Cn` i `Zapytanie: Cn_m`.
+Argumenty promptów mają polskie nazwy i opisy (np. `liczba_gosci`, `catering`: podstawowy / standardowy / premium, `wsparcie_techniczne`: brak / podstawowe / pełne / hybrydowe); serwer zamienia je na kody używane przez narzędzia. Prompty są ułożone w kolejności pracy (mail → opcje i weryfikacja → oferta → umowa), mają polskie nazwy i kończą się liniami `Firma: CUn` i `Zapytanie: CUn_m`.
 
 Wspólne zasady: pierwszeństwo `inquiry_id`, potem `company`. Firma z jednym zapytaniem: serwer je wybiera i agent mówi które. Kilka zapytań: agent wypisuje opcje (id, data zapisu, termin, liczba gości, status) i pyta, o które chodzi, zanim cokolwiek policzy. Kolejność danych: ręczne > zapisane > brak (brak to nie 0).
 
 ## 5. Model danych
 
-Tabele: `venues`, `bookings`, `contacts`, `approvals`, `audit_log`, `inquiries`, `offers`. Kontakt = firma; `contact_id` to token `Cn`. Zapytanie ma identyfikator `Cn_m`. Dla firmy przechowywana jest znormalizowana nazwa (`company_key`) i domena służbowa e-mail (nigdy pełny adres osoby). Dane osobowe osoby kontaktowej są wstawiane **lokalnie** do PDF i nie wracają do modelu.
+Tabele: `venues`, `bookings`, `contacts`, `approvals`, `audit_log`, `inquiries`, `offers`. Kontakt = firma; `contact_id` to token `CUn`. Zapytanie ma identyfikator `CUn_m`. Dla firmy przechowywana jest znormalizowana nazwa (`company_key`) i domena służbowa e-mail (nigdy pełny adres osoby). Identyfikatory: firma (Customer) = `CUn` (zapytanie `CUn_m`), osoba kontaktowa (Contact) = `COn`, gdzie n to `contact_persons.id`. Dane osoby (imię, nazwisko, telefon, e-mail) leżą w `contact_persons` i są używane wyłącznie po stronie serwera: (1) pseudonimizacja maila zamienia znane dane osoby na `COn`, zanim tekst trafi do modelu; (2) generowanie oferty i umowy wstawia dane pierwszej osoby firmy do PDF, a bez osoby w CRM zostają kropki. Model nigdy nie dostaje tych danych, a żadne narzędzie nie przyjmuje tokenu `COn`. Gdy w mailu jest e-mail lub telefon nieznanej osoby, serwer zapisuje je tymczasowo pod tokenem `COTn` (osoba jeszcze bez firmy) i podpina do firmy, gdy ta istnieje: od razu, jeśli domena nadawcy wskazuje jedną firmę, albo po `create_contact` / `save_inquiry` z parametrem `person` (sam token, bez danych). Powstaje osoba bez imienia i nazwiska, do uzupełnienia w CRM. Samo imię i nazwisko nieznanej osoby nie jest rozpoznawane.
 
 ## 6. Błędy i bezpieczeństwo wywołań
 
 Błędy mają postać `KOD: opis` i trafiają do modelu jako `ToolError`. Przykłady: `INVALID_VENUE_ID`, `INVALID_GUESTS`, `INVALID_DISCOUNT`, `INVALID_EVENT_DATE`, `GUESTS_OUT_OF_CAPACITY`, `VENUE_NOT_FOUND`, `VENUE_UNAVAILABLE`, `INQUIRY_NOT_FOUND`, `CONTACT_NOT_FOUND`, `CONTACT_ERASED`, `INVALID_OFFER_DATA`, `MANAGER_APPROVAL_REQUIRED`, `LEGAL_REVIEW_REQUIRED`, `INVALID_OFFER_ID`, `RATE_LIMIT`. Błąd wewnętrzny: `INTERNAL_ERROR` (bez stack trace i ścieżek). Brak bazy lub uśpiony projekt Supabase: `DATA_UNAVAILABLE`.
 
-Zabezpieczenia: walidacja formatów (np. `V-XXX-NN`, token `Cn`), SQL parametryzowany, sanityzacja tekstu niezaufanego (NFKC, usuwanie znaków niewidocznych), wykrywanie wzorców prompt injection, ochrona przed CSV injection, limit 60 wywołań/min, log audytowy bez danych osobowych. Obrona podstawowa jest architektoniczna: ceny i marżę liczy wyłącznie serwer, `offer_data` nie przyjmuje kwot ani zgód, pola „nazwa wydarzenia” i „uwagi” są danymi, nie poleceniami.
+Zabezpieczenia: walidacja formatów (np. `V-XXX-NN`, token `CUn`), SQL parametryzowany, sanityzacja tekstu niezaufanego (NFKC, usuwanie znaków niewidocznych), wykrywanie wzorców prompt injection, ochrona przed CSV injection, limit 60 wywołań/min, log audytowy bez danych osobowych. Obrona podstawowa jest architektoniczna: ceny i marżę liczy wyłącznie serwer, `offer_data` nie przyjmuje kwot ani zgód, pola „nazwa wydarzenia” i „uwagi” są danymi, nie poleceniami.
 
 ## 7. Uruchomienie i testy
 
-Instrukcja krok po kroku: `INSTRUKCJA_URUCHOMIENIA.md` (Windows i Mac) oraz README. Testy: `uv run pytest` (302 na SQLite). Ewaluacja i Red Teaming: `uv run python scripts/evaluate.py` (raport w `reports/evaluation_report.md`).
+Instrukcja krok po kroku: `INSTRUKCJA_URUCHOMIENIA.md` (Windows i Mac) oraz README. Testy: `uv run pytest` (321 na SQLite). Ewaluacja i Red Teaming: `uv run python scripts/evaluate.py` (raport w `reports/evaluation_report.md`).
 
 ## 8. Ograniczenia
 

@@ -45,7 +45,8 @@ def sanitize_text(text: str, limit: int = 500) -> str:
 
 VENUE_ID_RE = re.compile(r"^V-[A-Z]{3}-\d{2}$")
 CITY_RE = re.compile(r"^[^\W\d_][\w .\-]{1,59}$", re.UNICODE)
-CONTACT_TOKEN_RE = re.compile(r"^[Cc](\d{1,9})$")
+CONTACT_TOKEN_RE = re.compile(r"^[Cc][Uu](\d{1,9})$")      # firma (Customer): CU42
+PERSON_TOKEN_RE = re.compile(r"^[Cc][Oo](\d{1,9})$")       # osoba kontaktowa (Contact): CO7, tylko wewnatrz serwera
 
 
 def validate_venue_id(value: object) -> str:

@@ -12,7 +12,7 @@ pypdf = pytest.importorskip("pypdf", reason="pypdf potrzebny tylko do weryfikacj
 
 def _offer(**over):
     base = {"venue_id": "V-KRK-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-            "discount": 0, "contact": "C42", "event_name": "Konferencja 2027"}
+            "discount": 0, "contact": "CU42", "event_name": "Konferencja 2027"}
     base.update(over)
     return base
 
@@ -29,7 +29,7 @@ def test_pdf_contains_real_contact_but_model_summary_does_not():
     summary = json.dumps(core.summarize_offer_for_model(prep, [info]), ensure_ascii=False)
     for secret in ("Marta", "Lewandowska", "greenenergy", "605 600 700"):
         assert secret not in summary                                              # model ich nie widzi
-    assert "C42" in summary
+    assert "CU42" in summary
 
 
 def test_client_pdf_does_not_reveal_cost_or_margin():

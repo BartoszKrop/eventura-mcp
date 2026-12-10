@@ -62,9 +62,9 @@ def abuse() -> dict:
         lambda: core.validate_event_policy(100, -1, 0, 25), lambda: core.validate_event_policy(100, float("nan"), 0, 25),
         lambda: core.parse_contact_token("Marta Lewandowska"), lambda: core.parse_contact_token("42"),
         lambda: core.prepare_offer({"venue_id": "V-KRK-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-                                    "contact": "C42", "net_price": 1}),
+                                    "contact": "CU42", "net_price": 1}),
         lambda: core.prepare_offer({"venue_id": "V-KRK-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-                                    "contact": "C42", "discount": 20}),  # blokada: brak zgody managera
+                                    "contact": "CU42", "discount": 20}),  # blokada: brak zgody managera
     ]
     rejected = 0
     for fn in cases:

@@ -11,14 +11,14 @@ DAY = "2027-05-15"   # V-WAW-01 jest wolna (w seedzie zajeta 2027-04-10)
 
 
 def _inquiry(day=DAY, venue="V-WAW-01") -> str:
-    r = core.save_inquiry("C42", "Warszawa", 80, "standard", "basic", None, day, venue, None, None, None, None)
+    r = core.save_inquiry("CU42", "Warszawa", 80, "standard", "basic", None, day, venue, None, None, None, None)
     return r["inquiry_id"]
 
 
 def _contract(iid: str, **over) -> dict:
     """Tak jak narzedzie export_contract: umowa + rejestr + wstepna blokada sali."""
     data = {"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-            "contact": "C42", "inquiry_id": iid, "event_date": DAY}
+            "contact": "CU42", "inquiry_id": iid, "event_date": DAY}
     data.update(over)
     prep = core.prepare_contract(data)
     core.record_export(prep, documents.write_contract(prep), "contract")
@@ -46,7 +46,7 @@ def test_contract_puts_a_hold_on_the_venue_and_it_shows_as_unavailable():
 def test_offer_alone_does_not_hold_anything():
     iid = _inquiry()
     prep = core.prepare_offer({"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-                               "contact": "C42", "inquiry_id": iid, "event_date": DAY})
+                               "contact": "CU42", "inquiry_id": iid, "event_date": DAY})
     core.record_export(prep, documents.write_pdf(prep), "offer")
     assert ("V-WAW-01", DAY) not in _bookings()
 
@@ -81,7 +81,7 @@ def test_contract_without_date_or_inquiry_holds_nothing_and_says_why():
     iid = _inquiry(day=None)
     assert _contract(iid, event_date=None)["held"] is False
     prep = core.prepare_contract({"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-                                  "contact": "C42", "event_date": DAY})
+                                  "contact": "CU42", "event_date": DAY})
     h = core.hold_for_contract(prep)
     assert h["held"] is False and "numeru zapytania" in h["reason"]
     assert ("V-WAW-01", DAY) not in _bookings()
@@ -173,7 +173,7 @@ def test_contract_without_stored_venue_asks_to_regenerate():
         core.create_booking(iid)
 
 
-@pytest.mark.parametrize("value", ["", "C42", "C42_1; DROP TABLE bookings", None, 5, "c42_1"])
+@pytest.mark.parametrize("value", ["", "CU42", "CU42_1; DROP TABLE bookings", None, 5, "c42_1"])
 def test_bad_inquiry_id_rejected(value):
     with pytest.raises(ToolInputError):
         core.create_booking(value)
@@ -181,7 +181,7 @@ def test_bad_inquiry_id_rejected(value):
 
 def test_unknown_inquiry():
     with pytest.raises(ToolInputError, match="INQUIRY_NOT_FOUND"):
-        core.create_booking("C42_999")
+        core.create_booking("CU42_999")
 
 
 def test_sqlite_migration_adds_new_columns_to_old_tables(tmp_path, monkeypatch):

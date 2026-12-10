@@ -1,6 +1,6 @@
 """Firmy klientow: normalizacja nazwy, domena e-mail i miara podobienstwa (bez dostepu do bazy).
 
-Kontakt = firma (decyzja z 6.12): jedna firma ma jeden contact_id (token Cn). Dopasowanie nazwy z maila do
+Kontakt = firma (decyzja z 6.12): jedna firma ma jeden contact_id (token CUn). Dopasowanie nazwy z maila do
 istniejacego kontaktu opiera sie na kluczu `company_key` (nazwa znormalizowana bez form prawnych)."""
 from __future__ import annotations
 

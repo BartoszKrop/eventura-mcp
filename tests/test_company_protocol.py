@@ -18,11 +18,11 @@ def test_new_tools_and_company_field_are_exposed():
 
 def test_find_company_and_resolve_case_over_protocol():
     async def calls(s):
-        await s.call_tool("save_inquiry", {"contact": "C2", "guests_count": 30})
-        await s.call_tool("save_inquiry", {"contact": "C2", "guests_count": 90, "event_date": "2027-02-02"})
+        await s.call_tool("save_inquiry", {"contact": "CU2", "guests_count": 30})
+        await s.call_tool("save_inquiry", {"contact": "CU2", "guests_count": 90, "event_date": "2027-02-02"})
         return (await s.call_tool("find_company", {"company_name": "nordic logistics sa"}),
                 await s.call_tool("resolve_case", {"company": "Nordic Logistics"}),
-                await s.call_tool("resolve_case", {"company": "Nordic Logistics", "inquiry_id": "C2_1"}))
+                await s.call_tool("resolve_case", {"company": "Nordic Logistics", "inquiry_id": "CU2_1"}))
 
     found, many, direct = _run(_session_calls(calls))
     assert json.loads(_text(found))["result"] == "match"
@@ -33,21 +33,21 @@ def test_find_company_and_resolve_case_over_protocol():
 
 def test_prompt_with_company_and_many_cases_asks_before_working():
     async def calls(s):
-        await s.call_tool("save_inquiry", {"contact": "C3", "guests_count": 30})
-        await s.call_tool("save_inquiry", {"contact": "C3", "guests_count": 90})
+        await s.call_tool("save_inquiry", {"contact": "CU3", "guests_count": 30})
+        await s.call_tool("save_inquiry", {"contact": "CU3", "guests_count": 90})
         return await s.get_prompt("przygotuj_oferte", {"firma": "BioFarma Polska"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
-    assert "WYBOR SPRAWY WYMAGANY" in text and "C3_1" in text and "C3_2" in text and "zapisano" in text
+    assert "WYBOR SPRAWY WYMAGANY" in text and "CU3_1" in text and "CU3_2" in text and "zapisano" in text
 
 
 def test_prompt_with_company_and_one_case_uses_it():
     async def calls(s):
-        await s.call_tool("save_inquiry", {"contact": "C4", "city": "Gdańsk", "guests_count": 220})
+        await s.call_tool("save_inquiry", {"contact": "CU4", "city": "Gdańsk", "guests_count": 220})
         return await s.get_prompt("weryfikacja_formalnosci", {"firma": "Finverse Bank Digital"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
-    assert "C4_1" in text and "[guests_count]: 220 (z zapytania)" in text and "WYBOR SPRAWY WYMAGANY" not in text
+    assert "CU4_1" in text and "[guests_count]: 220 (z zapytania)" in text and "WYBOR SPRAWY WYMAGANY" not in text
 
 
 def test_prompt_with_unknown_company_does_not_invent_data():
@@ -60,8 +60,8 @@ def test_prompt_with_unknown_company_does_not_invent_data():
 
 def test_large_event_checklist_covers_any_size():
     async def calls(s):
-        await s.call_tool("save_inquiry", {"contact": "C5", "guests_count": 60})
-        return await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "C5_1"})
+        await s.call_tool("save_inquiry", {"contact": "CU5", "guests_count": 60})
+        return await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "CU5_1"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "formalities" in text and "[guests_count]: 60 (z zapytania)" in text
@@ -80,6 +80,6 @@ def test_email_prompt_asks_find_company_with_domain_before_save():
 
 def test_email_prompt_recognized_contact_skips_company_lookup():
     async def calls(s):
-        return await s.get_prompt("zapytanie_z_maila", {"mail": "Prosimy o wycene, 50 osob.", "id_firmy": "C7"})
+        return await s.get_prompt("zapytanie_z_maila", {"mail": "Prosimy o wycene, 50 osob.", "id_firmy": "CU7"})
 
     assert "find_company" not in _run(_session_calls(calls)).messages[0].content.text.split("{")[0].split("DANE od klienta")[0]

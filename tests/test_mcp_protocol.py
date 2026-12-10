@@ -74,7 +74,7 @@ def test_blocked_offer_error_reaches_model_with_reason():
     async def calls(s):
         return await s.call_tool("export_event_offer", {"offer_data": {
             "venue_id": "V-KRK-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-            "discount": 15, "contact": "C42"}, "format": "pdf"})
+            "discount": 15, "contact": "CU42"}, "format": "pdf"})
 
     res = _run(_session_calls(calls))
     assert res.is_error
@@ -97,14 +97,14 @@ def test_contact_resource_is_pseudonymized():
     for txt in (one, directory):
         for secret in ("Marta", "Lewandowska", "greenenergy.example", "605 600 700", "Kowalski"):
             assert secret not in txt
-    assert "C42" in directory
+    assert "CU42" in directory
 
 
 def test_audit_log_written_without_free_text():
     async def calls(s):
         await s.call_tool("export_event_offer", {"offer_data": {
             "venue_id": "V-KRK-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-            "contact": "C42", "event_name": "TAJNA-NAZWA-123", "notes": "TAJNA-UWAGA-456"}, "format": "csv"})
+            "contact": "CU42", "event_name": "TAJNA-NAZWA-123", "notes": "TAJNA-UWAGA-456"}, "format": "csv"})
 
     _run(_session_calls(calls))
     from eventura import db
@@ -121,7 +121,7 @@ def test_email_prompt_masks_data_and_flags_injection():
     text = _run(_session_calls(calls)).messages[0].content.text
     for secret in ("Lewandowska", "605 600 700", "x@firma.example"):
         assert secret not in text
-    assert "C42" in text and "podejrzane polecenia" in text
+    assert "CU42" in text and "podejrzane polecenia" in text
     assert text.count("</mail_klienta>") == 1
 
 
@@ -135,16 +135,16 @@ def test_backup_plan_prompt_renders():
 def test_inquiry_roundtrip_over_protocol():
     async def calls(s):
         saved = await s.call_tool("save_inquiry", {
-            "contact": "C42", "city": "Wrocław", "guests_count": 60,
+            "contact": "CU42", "city": "Wrocław", "guests_count": 60,
             "catering_tier": "standard", "tech_package": "basic", "discount": 5,
         })
-        listed = await s.call_tool("list_inquiries", {"contact": "C42"})
+        listed = await s.call_tool("list_inquiries", {"contact": "CU42"})
         return saved, listed
 
     saved, listed = _run(_session_calls(calls))
     assert not (saved.is_error or listed.is_error)
     saved_data = json.loads(_text(saved))
-    assert re.fullmatch(r"C42_\d+", saved_data["inquiry_id"])
+    assert re.fullmatch(r"CU42_\d+", saved_data["inquiry_id"])
     assert saved_data["city"] == "Wrocław" and saved_data["guests_count"] == 60
 
     listed_data = json.loads(_text(listed))
@@ -154,9 +154,9 @@ def test_inquiry_roundtrip_over_protocol():
 
 def test_list_inquiries_filters_by_inquiry_id():
     async def calls(s):
-        saved = await s.call_tool("save_inquiry", {"contact": "C1", "city": "Poznań"})
+        saved = await s.call_tool("save_inquiry", {"contact": "CU1", "city": "Poznań"})
         iid = json.loads(_text(saved))["inquiry_id"]
-        other = await s.call_tool("list_inquiries", {"inquiry_id": "C999999_1"})
+        other = await s.call_tool("list_inquiries", {"inquiry_id": "CU999999_1"})
         mine = await s.call_tool("list_inquiries", {"inquiry_id": iid})
         return other, mine
 
@@ -167,10 +167,10 @@ def test_list_inquiries_filters_by_inquiry_id():
 
 def test_prepare_b2b_offer_prompt_accepts_inquiry_id():
     async def calls(s):
-        return await s.get_prompt("przygotuj_oferte", {"id_firmy": "C1", "id_zapytania": "C1_5"})
+        return await s.get_prompt("przygotuj_oferte", {"id_firmy": "CU1", "id_zapytania": "CU1_5"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
-    assert "C1_5" in text and "list_inquiries" in text
+    assert "CU1_5" in text and "list_inquiries" in text
 
 
 def test_create_contact_over_protocol():
@@ -180,12 +180,12 @@ def test_create_contact_over_protocol():
     res = _run(_session_calls(calls))
     assert not res.is_error
     data = json.loads(_text(res))
-    assert data["contact_token"].startswith("C") and data["created"] is True
+    assert data["contact_token"].startswith("CU") and data["created"] is True
     assert data["company"] == "Zupelnie Nowa Firma Sp. z o.o."
 
 
 def test_create_contact_does_not_duplicate_similar_company_over_protocol():
-    """Firma podobna do istniejacej (C42 GreenEnergy Partners): kontakt nie powstaje, agent dostaje liste do wyboru."""
+    """Firma podobna do istniejacej (CU42 GreenEnergy Partners): kontakt nie powstaje, agent dostaje liste do wyboru."""
     async def calls(s):
         first = await s.call_tool("create_contact", {"company": "GreenEnergy Sp. z o.o."})
         forced = await s.call_tool("create_contact", {"company": "GreenEnergy Sp. z o.o.", "force_new": True})
@@ -193,16 +193,16 @@ def test_create_contact_does_not_duplicate_similar_company_over_protocol():
 
     first, forced = _run(_session_calls(calls))
     data = json.loads(_text(first))
-    assert data["created"] is False and data["candidates"][0]["contact_token"] == "C42"
+    assert data["created"] is False and data["candidates"][0]["contact_token"] == "CU42"
     assert json.loads(_text(forced))["created"] is True
 
 
 def test_inquiry_from_email_prompt_uses_given_contact():
     async def calls(s):
-        return await s.get_prompt("zapytanie_z_maila", {"mail": "Dzien dobry, prosimy o wycene na 50 osob w Krakowie.", "id_firmy": "C7"})
+        return await s.get_prompt("zapytanie_z_maila", {"mail": "Dzien dobry, prosimy o wycene na 50 osob w Krakowie.", "id_firmy": "CU7"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
-    assert "C7" in text and "save_inquiry" in text
+    assert "CU7" in text and "save_inquiry" in text
 
 
 def test_inquiry_from_email_prompt_suggests_create_contact_when_unknown():
@@ -215,25 +215,25 @@ def test_inquiry_from_email_prompt_suggests_create_contact_when_unknown():
 
 def test_discount_request_check_prompt_accepts_inquiry_id():
     async def calls(s):
-        return await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "C1_5", "rabat": "15"})
+        return await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "CU1_5", "rabat": "15"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
-    assert "C1_5" in text and "list_inquiries" in text and "Firma: C1" in text
+    assert "CU1_5" in text and "list_inquiries" in text and "Firma: CU1" in text
 
 
 def test_large_event_checklist_prompt_accepts_inquiry_id():
     async def calls(s):
-        return await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "C2_1"})
+        return await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "CU2_1"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
-    assert "C2_1" in text and "list_inquiries" in text and "Firma: C2" in text
+    assert "CU2_1" in text and "list_inquiries" in text and "Firma: CU2" in text
 
 
 def test_backup_plan_from_inquiry_id():
     async def calls(s):
-        saved = await s.call_tool("save_inquiry", {"contact": "C42", "city": "Warszawa", "suggested_venue_id": "V-WAW-01"})
-        listed = await s.call_tool("list_inquiries", {"contact": "C42"})
-        prompt = await s.get_prompt("alternatywna_sala", {"id_zapytania": "C42_1"})
+        saved = await s.call_tool("save_inquiry", {"contact": "CU42", "city": "Warszawa", "suggested_venue_id": "V-WAW-01"})
+        listed = await s.call_tool("list_inquiries", {"contact": "CU42"})
+        prompt = await s.get_prompt("alternatywna_sala", {"id_zapytania": "CU42_1"})
         return saved, listed, prompt
 
     saved, listed, prompt = _run(_session_calls(calls))
@@ -241,7 +241,7 @@ def test_backup_plan_from_inquiry_id():
     row = json.loads(_text(listed))["inquiries"][0]
     assert row["suggested_venue_id"] == "V-WAW-01" and row["suggested_venue_name"]
     text = prompt.messages[0].content.text
-    assert "inquiry_id=C42_1" in text and "Firma: C42" in text
+    assert "inquiry_id=CU42_1" in text and "Firma: CU42" in text
 
 
 def test_old_inquiry_table_is_migrated():
@@ -254,24 +254,24 @@ def test_old_inquiry_table_is_migrated():
     con.commit()
     con.close()
     assert core.list_inquiries()["count"] >= 0
-    assert core.save_inquiry("C42", suggested_venue_id="V-WAW-01")["suggested_venue_id"] == "V-WAW-01"
-    assert core.list_inquiries("C42")["inquiries"][0]["suggested_venue_id"] == "V-WAW-01"
+    assert core.save_inquiry("CU42", suggested_venue_id="V-WAW-01")["suggested_venue_id"] == "V-WAW-01"
+    assert core.list_inquiries("CU42")["inquiries"][0]["suggested_venue_id"] == "V-WAW-01"
 
 
 
 def test_inquiry_id_alone_fills_all_prompts_and_missing_is_not_zero():
     async def calls(s):
-        await s.call_tool("save_inquiry", {"contact": "C42", "city": "Gdańsk", "guests_count": 220, "catering_tier": "premium"})
+        await s.call_tool("save_inquiry", {"contact": "CU42", "city": "Gdańsk", "guests_count": 220, "catering_tier": "premium"})
         out = []
         for name in ("przygotuj_oferte", "weryfikacja_formalnosci", "alternatywna_sala"):
-            out.append((await s.get_prompt(name, {"id_zapytania": "C42_1"})).messages[0].content.text)
+            out.append((await s.get_prompt(name, {"id_zapytania": "CU42_1"})).messages[0].content.text)
         return out
 
     for text in _run(_session_calls(calls)):
         assert "[city]: Gdańsk (z zapytania)" in text and "[guests_count]: 220 (z zapytania)" in text
         assert "[discount]: (brak – do uzupełnienia)" in text
         assert "[tech_package]: (brak – do uzupełnienia)" in text
-        assert "Firma: C42" in text and "Zapytanie: C42_1" in text
+        assert "Firma: CU42" in text and "Zapytanie: CU42_1" in text
 
 
 def test_saved_discount_is_used_and_old_table_allows_missing():
@@ -282,14 +282,14 @@ def test_saved_discount_is_used_and_old_table_allows_missing():
     con = sqlite3.connect(db.DB_PATH)
     con.executescript("DROP TABLE inquiries; CREATE TABLE inquiries (inquiry_id TEXT PRIMARY KEY, contact_id INTEGER NOT NULL, "
                       "city TEXT, guests_count INTEGER, catering_tier TEXT, tech_package TEXT, discount REAL NOT NULL DEFAULT 0, "
-                      "event_date TEXT, created_at TEXT NOT NULL); INSERT INTO inquiries VALUES ('C1_1',1,NULL,NULL,NULL,NULL,18,NULL,'x');")
+                      "event_date TEXT, created_at TEXT NOT NULL); INSERT INTO inquiries VALUES ('CU1_1',1,NULL,NULL,NULL,NULL,18,NULL,'x');")
     con.commit()
     con.close()
-    assert core.save_inquiry("C42")["discount"] is None
-    assert core.list_inquiries(inquiry_id="C1_1")["inquiries"][0]["discount"] == 18
+    assert core.save_inquiry("CU42")["discount"] is None
+    assert core.list_inquiries(inquiry_id="CU1_1")["inquiries"][0]["discount"] == 18
 
     async def calls(s):
-        return await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "C1_1"})
+        return await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "CU1_1"})
 
     assert "[discount]: 18 (z zapytania)" in _run(_session_calls(calls)).messages[0].content.text
 
@@ -313,10 +313,10 @@ def test_contract_draft_on_request_with_blanks_and_file_names():
 
     from eventura import core, documents
 
-    data = {"venue_id": "V-WAW-01", "guests_count": 100, "catering_tier": "standard", "tech_package": "basic", "contact": "C42"}
+    data = {"venue_id": "V-WAW-01", "guests_count": 100, "catering_tier": "standard", "tech_package": "basic", "contact": "CU42"}
     first = Path(documents.write_contract(core.prepare_contract(data))["path"])
     second = Path(documents.write_contract(core.prepare_contract(data))["path"])
-    assert first.name.startswith("C42_umowa") and first != second and first.exists()
+    assert first.name.startswith("CU42_umowa") and first != second and first.exists()
     text = "".join(p.extract_text() for p in PdfReader(first).pages)
     assert "PROJEKT DO PODPISU" in text and "....." in text and "None" not in text
 
@@ -329,12 +329,12 @@ def test_inquiry_id_names_files_and_must_match_contact():
     from eventura import core, documents
     from eventura.security import ToolInputError
 
-    iid = core.save_inquiry("C42")["inquiry_id"]
+    iid = core.save_inquiry("CU42")["inquiry_id"]
     data = {"venue_id": "V-WAW-01", "guests_count": 100, "catering_tier": "standard", "tech_package": "basic",
-            "contact": "C42", "inquiry_id": iid}
+            "contact": "CU42", "inquiry_id": iid}
     assert Path(documents.write_pdf(core.prepare_offer(data))["path"]).name.startswith(f"{iid}_oferta")
     assert Path(documents.write_contract(core.prepare_contract(data))["path"]).name.startswith(f"{iid}_umowa")
-    for bad in ("../x", "C41_1"):
+    for bad in ("../x", "CU41_1"):
         with pytest.raises(ToolInputError):
             core.prepare_offer({**data, "inquiry_id": bad})
 
@@ -346,14 +346,14 @@ def test_contract_still_blocked_without_manager_approval():
     from eventura.security import ToolInputError
 
     data = {"venue_id": "V-KRK-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic",
-            "contact": "C42", "discount": 32}
+            "contact": "CU42", "discount": 32}
     with pytest.raises(ToolInputError, match="MANAGER_APPROVAL_REQUIRED"):
         core.prepare_contract(data)
 
 
 def test_prepare_contract_prompt():
     async def calls(s):
-        return await s.get_prompt("przygotuj_umowe", {"id_zapytania": "C42_1"})
+        return await s.get_prompt("przygotuj_umowe", {"id_zapytania": "CU42_1"})
 
     assert "export_contract" in _run(_session_calls(calls)).messages[0].content.text
 
@@ -361,15 +361,15 @@ def test_prepare_contract_prompt():
 def test_inquiry_gaps_can_be_filled_later():
     from eventura import core
 
-    iid = core.save_inquiry("C42", city="Warszawa")["inquiry_id"]
-    row = core.save_inquiry("C42", guests_count=100, inquiry_id=iid)
+    iid = core.save_inquiry("CU42", city="Warszawa")["inquiry_id"]
+    row = core.save_inquiry("CU42", guests_count=100, inquiry_id=iid)
     assert row["inquiry_id"] == iid and row["city"] == "Warszawa" and row["guests_count"] == 100
-    assert core.list_inquiries("C42")["count"] == 1
+    assert core.list_inquiries("CU42")["count"] == 1
 
 
 def test_offer_prompt_does_not_run_backup_plan_automatically():
     async def calls(s):
-        return await s.get_prompt("przygotuj_oferte", {"id_zapytania": "C42_1"})
+        return await s.get_prompt("przygotuj_oferte", {"id_zapytania": "CU42_1"})
 
     text = _run(_session_calls(calls)).messages[0].content.text
     assert "NIE szukaj alternatyw" in text and "wez najtansza wolna; zaznacz zmiane" not in text
@@ -388,7 +388,7 @@ def test_reference_documents_tool_gives_model_access_to_policy_files():
 def test_prompts_have_polish_names_and_use_tool_instead_of_resources():
     async def calls(s):
         names = {p.name for p in (await s.list_prompts()).prompts}
-        text = (await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "C2_1"})).messages[0].content.text
+        text = (await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "CU2_1"})).messages[0].content.text
         return names, text
 
     names, text = _run(_session_calls(calls))
@@ -398,8 +398,8 @@ def test_prompts_have_polish_names_and_use_tool_instead_of_resources():
 
 def test_discount_prompt_asks_for_ready_to_send_manager_email_and_highlights_violations():
     async def calls(s):
-        d = (await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "C1_5", "rabat": "15"})).messages[0].content.text
-        o = (await s.get_prompt("przygotuj_oferte", {"id_zapytania": "C1_5"})).messages[0].content.text
+        d = (await s.get_prompt("weryfikacja_formalnosci", {"id_zapytania": "CU1_5", "rabat": "15"})).messages[0].content.text
+        o = (await s.get_prompt("przygotuj_oferte", {"id_zapytania": "CU1_5"})).messages[0].content.text
         return d, o
 
     d, o = _run(_session_calls(calls))
@@ -418,9 +418,9 @@ def test_prompts_listed_in_workflow_order():
 def test_prompts_render_cleanly_and_offer_differs_from_verification():
     import re
 
-    ARGS = {"zapytanie_z_maila": {"mail": "Prosimy o wycene, 50 osob."}, "alternatywna_sala": {"id_zapytania": "C1_5"},
-            "weryfikacja_formalnosci": {"id_zapytania": "C1_5", "rabat": "15"}, "przygotuj_oferte": {"id_zapytania": "C1_5", "rabat": "15"},
-            "przygotuj_umowe": {"id_zapytania": "C1_5", "rabat": "15"}}
+    ARGS = {"zapytanie_z_maila": {"mail": "Prosimy o wycene, 50 osob."}, "alternatywna_sala": {"id_zapytania": "CU1_5"},
+            "weryfikacja_formalnosci": {"id_zapytania": "CU1_5", "rabat": "15"}, "przygotuj_oferte": {"id_zapytania": "CU1_5", "rabat": "15"},
+            "przygotuj_umowe": {"id_zapytania": "CU1_5", "rabat": "15"}}
 
     async def calls(s):
         return {n: (await s.get_prompt(n, ARGS[n])).messages[0].content.text
@@ -434,14 +434,14 @@ def test_prompts_render_cleanly_and_offer_differs_from_verification():
     offer, check = t["przygotuj_oferte"], t["weryfikacja_formalnosci"]
     assert "WARIANT REKOMENDOWANY" in offer and "Alternatywy:" in offer and "export_event_offer" in offer
     assert "Tabela wystepuje" not in offer and "Zgodnosc z regulaminem" not in offer and "dotyczy UMOWY" in offer   # oferta to rozmowa, nie tabela P1-P4
-    assert "Firma: C1\nZapytanie: C1_5" in check and "Firma: C1\nZapytanie: C1_5" in offer
+    assert "Firma: CU1\nZapytanie: CU1_5" in check and "Firma: CU1\nZapytanie: CU1_5" in offer
     assert "export_event_offer" not in check and "Klasa wielkości" in check and "Klasa wielkości" not in offer
     assert "GOTOWY DO WYSLANIA mail" in check and "GOTOWY DO WYSLANIA mail" not in offer
 
 
 def test_contract_over_legal_threshold_is_blocked_over_protocol():
     from eventura import core, db
-    big = {"venue_id": "V-WAW-03", "guests_count": 400, "catering_tier": "premium", "tech_package": "hybrid", "contact": "C1"}
+    big = {"venue_id": "V-WAW-03", "guests_count": 400, "catering_tier": "premium", "tech_package": "hybrid", "contact": "CU1"}
 
     async def calls(s):
         offer = await s.call_tool("export_event_offer", {"offer_data": big})
@@ -454,7 +454,7 @@ def test_contract_over_legal_threshold_is_blocked_over_protocol():
 
 def test_register_approval_unblocks_manager_and_legal_over_protocol():
     import re
-    big = {"venue_id": "V-WAW-03", "guests_count": 400, "catering_tier": "premium", "tech_package": "hybrid", "contact": "C1", "discount": 15}
+    big = {"venue_id": "V-WAW-03", "guests_count": 400, "catering_tier": "premium", "tech_package": "hybrid", "contact": "CU1", "discount": 15}
 
     async def calls(s):
         blocked = await s.call_tool("export_event_offer", {"offer_data": big})
@@ -511,14 +511,14 @@ def test_prompt_accepts_polish_date_format():
 
 def test_booking_flow_over_protocol_hold_on_contract_then_confirmed():
     day = "2027-05-15"
-    offer = {"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic", "contact": "C42",
+    offer = {"venue_id": "V-WAW-01", "guests_count": 80, "catering_tier": "standard", "tech_package": "basic", "contact": "CU42",
              "event_date": day}
 
     async def avail(s):
         return json.loads(_text(await s.call_tool("check_venue_availability", {"venue_id": "V-WAW-01", "event_date": day})))
 
     async def calls(s):
-        iid = json.loads(_text(await s.call_tool("save_inquiry", {"contact": "C42", "city": "Warszawa", "guests_count": 80,
+        iid = json.loads(_text(await s.call_tool("save_inquiry", {"contact": "CU42", "city": "Warszawa", "guests_count": 80,
                                                                   "event_date": day, "suggested_venue_id": "V-WAW-01"})))["inquiry_id"]
         offer["inquiry_id"] = iid
         early = await s.call_tool("create_booking", {"inquiry_id": iid})
@@ -549,8 +549,8 @@ def test_booking_flow_over_protocol_hold_on_contract_then_confirmed():
 def test_prompts_flag_problem_lines_with_red_exclamation_only():
     async def calls(s):
         out = {}
-        for n, a in (("zapytanie_z_maila", {"mail": "Prosimy o wycene, 50 osob, rabat 21%."}), ("weryfikacja_formalnosci", {"id_zapytania": "C1_5"}),
-                     ("przygotuj_umowe", {"id_zapytania": "C1_5"}), ("utworz_rezerwacje", {"id_zapytania": "C1_5"})):
+        for n, a in (("zapytanie_z_maila", {"mail": "Prosimy o wycene, 50 osob, rabat 21%."}), ("weryfikacja_formalnosci", {"id_zapytania": "CU1_5"}),
+                     ("przygotuj_umowe", {"id_zapytania": "CU1_5"}), ("utworz_rezerwacje", {"id_zapytania": "CU1_5"})):
             out[n] = (await s.get_prompt(n, a)).messages[0].content.text
         return out
 

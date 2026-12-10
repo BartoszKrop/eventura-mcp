@@ -35,7 +35,7 @@ Rozwiązanie jest hybrydowe: model językowy i wspólna baza działają w chmurz
 ## 3. Przepływ danych i granice zaufania
 
 1. Handlowiec pisze w Claude Desktop (np. wkleja mail klienta).
-2. Model wywołuje narzędzia serwera MCP przez stdio. Model widzi tylko token `Cn` i nazwę firmy, nie dane osobowe osoby kontaktowej.
+2. Model wywołuje narzędzia serwera MCP przez stdio. Model widzi tylko token `CUn` i nazwę firmy, nie dane osobowe osoby kontaktowej.
 3. Serwer odpytuje wspólną bazę po TLS przez Session pooler Supabase (port 5432) i liczy ceny po stronie serwera.
 4. PDF/CSV powstają lokalnie, a prawdziwe dane kontaktu są wstawiane do pliku tylko lokalnie.
 5. Wygenerowanie umowy zakłada wstępną blokadę sali (`hold`, w CRM ⏳). Po podpisie klienta agent potwierdza rezerwację narzędziem `create_booking` (prompt `utworz_rezerwacje`, `confirmed`, w CRM ✓); sala i termin pochodzą z umowy, cudzej rezerwacji agent nie nadpisze. Usuwanie rezerwacji i ręczne zmiany wykonuje człowiek skryptem administratora (rola admin). Zgody (manager, dział prawny, klient) agent rejestruje narzędziem `register_approval` dopiero po oświadczeniu handlowca w czacie; zgoda jest przypisana do jednej oferty (`OFR-…`) i zapisywana w logu audytowym.

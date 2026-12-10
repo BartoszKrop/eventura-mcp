@@ -24,6 +24,8 @@ import seed_db  # noqa: E402
 @pytest.fixture(autouse=True)
 def fresh_db():
     seed_db.main(confirm=True)  # kazdy test dostaje swieza baze (male dane, kilka milisekund)
+    from eventura import core
+    core._pending_persons.clear()   # osoby oczekujace z maili (pamiec serwera) nie przechodza miedzy testami
     yield
 
 

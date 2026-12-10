@@ -19,6 +19,14 @@ GRANT USAGE ON SCHEMA public TO eventura_app;
 -- odczyt: katalogi, ceny (w plikach), kontakty (dane osobowe potrzebne lokalnie przy PDF), zgody, kalendarz
 GRANT SELECT ON venues, bookings, contacts, approvals, inquiries, offers, audit_log TO eventura_app;
 
+-- osoby kontaktowe (CRM): odczyt do pseudonimizacji maila i PDF (model ich nie dostaje) oraz INSERT osoby bez imienia i nazwiska zakladanej automatycznie z maila (e-mail i telefon); policy RLS z fix_rls_policies.sql dotyczy wszystkich rol
+DO $$ BEGIN
+  IF to_regclass('public.contact_persons') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON public.contact_persons TO eventura_app';
+    EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE %s TO eventura_app', pg_get_serial_sequence('public.contact_persons', 'id'));
+  END IF;
+END $$;
+
 -- zapis: zapytania, nowe kontakty (bez danych osobowych), rejestr ofert, log audytowy
 GRANT INSERT, UPDATE ON inquiries TO eventura_app;
 GRANT INSERT ON contacts, offers, audit_log, approvals TO eventura_app;

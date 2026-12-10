@@ -99,6 +99,12 @@ CREATE TABLE IF NOT EXISTS contacts (
     first_name TEXT, last_name TEXT, email TEXT, phone TEXT,
     erased INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS contact_persons (
+    id {AUTO},
+    contact_id INTEGER NOT NULL,
+    first_name TEXT NOT NULL, last_name TEXT NOT NULL,
+    phone TEXT, personal_email TEXT, notes TEXT, created_at TEXT
+);
 CREATE TABLE IF NOT EXISTS approvals (
     id {AUTO},
     offer_id TEXT NOT NULL,
@@ -550,8 +556,96 @@ def all_contact_identifiers() -> list[tuple[int, list[str]]]:
     return out
 
 
+def _persons_query(sql: str, params=()) -> list[dict]:
+    """Zapytanie do contact_persons. Gdy tabeli nie ma (np. starsza baza bez CRM), zwraca pusta liste."""
+    with closing(_ro()) as con:
+        try:
+            return con.rows(sql, params)
+        except Exception:
+            if con.pg:
+                con.raw.rollback()
+            return []
+
+
+def list_persons(contact_id: int) -> list[dict]:
+    """Osoby kontaktowe firmy z tabeli contact_persons (dane osobowe: tylko do PDF i pseudonimizacji, NIE dla modelu)."""
+    return _persons_query(
+        "SELECT id, contact_id, first_name, last_name, phone, personal_email FROM contact_persons "
+        "WHERE contact_id = ? ORDER BY id", (contact_id,))
+
+
+def create_person(contact_id: int, first_name: str, last_name: str, phone: str | None, personal_email: str | None,
+                  notes: str | None = None) -> int:
+    """Dodaje osobe kontaktowa do firmy (uzywane tylko do osoby bez imienia i nazwiska, zalozonej automatycznie z maila)."""
+    with closing(_rw()) as con:
+        pid = con.insert_id(
+            "INSERT INTO contact_persons (contact_id, first_name, last_name, phone, personal_email, notes) "
+            "VALUES (?, ?, ?, ?, ?, ?)", (contact_id, first_name, last_name, phone, personal_email, notes), "id")
+        con.commit()
+        return pid
+
+
+def find_person_by_details(contact_id: int, email: str | None, phone: str | None) -> int | None:
+    """Id osoby firmy o tym samym e-mailu (bez rozrozniania wielkosci liter) albo telefonie (ostatnie 9 cyfr)."""
+    digits = lambda v: "".join(ch for ch in (v or "") if ch.isdigit())[-9:]  # noqa: E731
+    for p in list_persons(contact_id):
+        if email and (p["personal_email"] or "").strip().lower() == email.strip().lower():
+            return p["id"]
+        if phone and len(digits(phone)) == 9 and digits(p["phone"]) == digits(phone):
+            return p["id"]
+    return None
+
+
+def get_person_contact_id(person_id: int) -> int | None:
+    rows = _persons_query("SELECT contact_id FROM contact_persons WHERE id = ?", (person_id,))
+    return rows[0]["contact_id"] if rows else None
+
+
+def get_contact_with_person(contact_id: int) -> dict | None:
+    """Rekord firmy do generowania PDF: dane osoby bierze z contact_persons (pierwsza osoba firmy wg id).
+    Gdy firma nie ma osoby w CRM, zostaja puste pola (w dokumencie kropki do reczniego uzupelnienia).
+    Wynik zawiera dane osobowe: NIE zwracac modelowi."""
+    c = get_contact(contact_id)
+    if c is None:
+        return None
+    persons = list_persons(contact_id)
+    if persons:
+        # osoba z imieniem i nazwiskiem ma pierwszenstwo; osoba bez imienia (z maila) daje przynajmniej e-mail i telefon
+        p = next((x for x in persons if (x["first_name"] or "").strip() or (x["last_name"] or "").strip()), persons[0])
+        c = {**c, "first_name": p["first_name"], "last_name": p["last_name"], "email": p["personal_email"],
+             "phone": p["phone"], "person_id": p["id"]}
+    return c
+
+
+def all_person_identifiers() -> list[tuple[int, list[str]]]:
+    """Do pseudonimizacji tekstu: (person_id, [imie nazwisko, nazwisko imie, nazwisko, imie (tylko gdy jedyne), e-mail,
+    telefon]) dla osob z contact_persons. Osoby firm usunietych (erased) pomijane."""
+    persons = _persons_query(
+        "SELECT p.id, p.first_name, p.last_name, p.phone, p.personal_email FROM contact_persons p "
+        "JOIN contacts c ON c.contact_id = p.contact_id WHERE c.erased = 0 ORDER BY p.id")
+    firsts: dict[str, int] = {}
+    for p in persons:
+        k = (p["first_name"] or "").strip().lower()
+        firsts[k] = firsts.get(k, 0) + 1
+    out = []
+    for p in persons:
+        fn, ln = (p["first_name"] or "").strip(), (p["last_name"] or "").strip()
+        ids = [f"{fn} {ln}", f"{ln} {fn}", ln, p["personal_email"], p["phone"]]
+        if fn and firsts.get(fn.lower()) == 1:      # samo imie tylko wtedy, gdy nie powtarza sie u innej osoby
+            ids.append(fn)
+        out.append((p["id"], [i.strip() for i in ids if i and i.strip()]))
+    return out
+
+
 def erase_contact(contact_id: int) -> bool:
-    """Prawo do usuniecia (RODO art. 17): anonimizacja danych osoby. Operacja administracyjna, NIE narzedzie MCP."""
+    """Prawo do usuniecia (RODO art. 17): anonimizacja danych osoby. Operacja administracyjna, NIE narzedzie MCP.
+    Usuwa tez osoby kontaktowe firmy z contact_persons."""
+    with closing(_rw()) as con2:
+        try:
+            con2.execute("DELETE FROM contact_persons WHERE contact_id = ?", (contact_id,))
+            con2.commit()
+        except Exception:   # brak tabeli (starsza baza) albo brak uprawnien: nic do usuniecia tym kanalem
+            pass
     with closing(_rw()) as con:
         cur = con.execute(
             "UPDATE contacts SET first_name=NULL, last_name=NULL, email=NULL, phone=NULL, erased=1 WHERE contact_id=?",
@@ -592,14 +686,14 @@ def save_inquiry(contact_id: int, city: str | None, guests_count: int | None, ca
                   tech_package: str | None, discount: float | None, event_date: str | None,
                   suggested_venue_id: str | None = None, outdoor: bool | None = None,
                   sells_alcohol: bool | None = None, music: bool | None = None) -> str:
-    """Zapisuje zapytanie pod czytelnym id w formacie C<contact_id>_<numer kolejny dla tego kontaktu>,
-    np. "C43_1" dla pierwszego zapytania kontaktu C43, "C43_2" dla drugiego itd."""
+    """Zapisuje zapytanie pod czytelnym id w formacie CU<contact_id>_<numer kolejny dla tej firmy>,
+    np. "CU43_1" dla pierwszego zapytania firmy CU43, "CU43_2" dla drugiego itd."""
     flag = lambda v: None if v is None else int(bool(v))  # noqa: E731
     for attempt in range(5):   # przy rownoleglym zapisie dwoch uzytkownikow kolidujacy numer losujemy ponownie
         with closing(_rw()) as con:
             seqs = [r["inquiry_id"] for r in con.rows("SELECT inquiry_id FROM inquiries WHERE contact_id = ?", (contact_id,))]
             seq = max([int(i.rsplit("_", 1)[1]) for i in seqs] + [0]) + 1
-            inquiry_id = f"C{contact_id}_{seq}"
+            inquiry_id = f"CU{contact_id}_{seq}"
             try:
                 con.execute(
                     f"INSERT INTO inquiries ({_INQ_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",

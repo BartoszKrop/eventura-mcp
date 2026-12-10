@@ -1,6 +1,7 @@
 -- Tabela danych osobowych kontaktów
--- Dostępna WYŁĄCZNIE przez CRM (GitHub Pages).
--- Serwer MCP nie ma narzędzi ani zapytań dotykających tej tabeli.
+-- Zapis tylko przez CRM (GitHub Pages). Serwer MCP czyta ją wyłącznie lokalnie (rola eventura_app: SELECT):
+-- do pseudonimizacji maila (imię i nazwisko -> token COn) i do wstawiania danych osoby do PDF. Modelowi nie zwraca jej żadne narzędzie.
+-- Serwer dopisuje tu też osobę BEZ imienia i nazwiska (tylko e-mail i telefon z maila), gdy firma jest już znana; imię i nazwisko uzupełniasz w CRM.
 
 CREATE TABLE IF NOT EXISTS contact_persons (
   id              SERIAL PRIMARY KEY,
@@ -24,5 +25,5 @@ CREATE POLICY "crm_full_access" ON contact_persons
   USING (true)
   WITH CHECK (true);
 
--- WAŻNE: tej tabeli NIE dodawać do żadnego narzędzia MCP!
--- Model AI widzi wyłącznie contacts.contact_id (token Cn) i contacts.company.
+-- WAŻNE: nie dodawać do żadnego narzędzia MCP zwracania tej tabeli!
+-- Model AI widzi wyłącznie contacts.contact_id (token firmy CUn), contacts.company i tokeny osób COn (id z tej tabeli) w pseudonimizowanym tekście.

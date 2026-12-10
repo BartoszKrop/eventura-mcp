@@ -1,6 +1,6 @@
 """Obsluga zadan osob, ktorych dotyczą dane (RODO): usuniecie (art. 17) i sprostowanie (art. 16).
 
-Dane osobowe zyja WYLACZNIE w rejestrze kontaktow (SQLite). Model jezykowy dostaje tylko tokeny Cn,
+Dane osobowe zyja WYLACZNIE w rejestrze kontaktow (SQLite). Model jezykowy dostaje tylko tokeny CUn,
 wiec zmiana lub usuniecie rekordu natychmiast obowiazuje we wszystkich kolejnych ofertach, a w modelu nic
 nie trzeba "oduczac" (dane nie sa uzywane do trenowania).
 

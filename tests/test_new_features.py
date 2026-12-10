@@ -63,7 +63,7 @@ def test_search_without_date_unchanged():
 
 def test_export_refuses_unavailable_venue_even_if_agent_skips_check():
     offer = {"venue_id": "V-WAW-01", "guests_count": 100, "catering_tier": "standard", "tech_package": "basic",
-             "contact": "C42", "event_date": BOOKED_DAY}
+             "contact": "CU42", "event_date": BOOKED_DAY}
     with pytest.raises(ToolInputError) as e:
         core.prepare_offer(offer)
     assert e.value.code == "VENUE_UNAVAILABLE"
@@ -161,7 +161,7 @@ def test_max_discount_validates_input():
 
 
 def _offer(**extra):
-    base = {"venue_id": "V-WAW-01", "guests_count": 100, "catering_tier": "standard", "tech_package": "basic", "contact": "C1"}
+    base = {"venue_id": "V-WAW-01", "guests_count": 100, "catering_tier": "standard", "tech_package": "basic", "contact": "CU1"}
     base.update(extra)
     return base
 
