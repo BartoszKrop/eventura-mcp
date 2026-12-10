@@ -455,18 +455,18 @@ MISSING = "(brak – do uzupełnienia)"
 
 # --- argumenty promptow: polskie nazwy i opisy widoczne dla handlowca w Claude Desktop ---------------------
 _P = lambda text: Field(description=text)
-A_ZAPYTANIE = Annotated[str, _P("Numer zapytania, np. C42_1 (zamiast niego możesz wpisać nazwę firmy w polu „firma”)")]
-A_FIRMA = Annotated[str, _P("Nazwa firmy klienta, np. Acme (serwer sam znajdzie jej zapytanie; gdy jest kilka, zapyta, o które chodzi)")]
-A_KONTAKT = Annotated[str, _P("Oznaczenie klienta, np. C42 (zwykle niepotrzebne, wynika z numeru zapytania)")]
-A_SALA = Annotated[str, _P("Numer sali, np. V-WAW-01 (puste: agent dobierze salę)")]
-A_DATA = Annotated[str, _P("Data wydarzenia w formacie dd-MM-rrrr, np. 15-05-2027")]
-A_GOSCIE = Annotated[str, _P("Liczba gości, np. 80")]
-A_MIASTO = Annotated[str, _P("Miasto wydarzenia, np. Kraków")]
-A_CATERING = Annotated[str, _P("Catering: podstawowy, standardowy albo premium")]
-A_TECHNIKA = Annotated[str, _P("Wsparcie techniczne: brak, podstawowe, pełne albo hybrydowe")]
-A_RABAT = Annotated[str, _P("Rabat w procentach, np. 10 (puste: bez rabatu)")]
-A_MAIL = Annotated[str, _P("Treść maila od klienta (wklej całość)")]
-A_WYMAGANIA = Annotated[str, _P("Czego szuka klient albo dlaczego obecna sala nie pasuje (opcjonalnie)")]
+A_ZAPYTANIE = Annotated[str, _P("np. C42_1")]
+A_FIRMA = Annotated[str, _P("np. Acme")]
+A_KONTAKT = Annotated[str, _P("np. C42")]
+A_SALA = Annotated[str, _P("np. V-WAW-01")]
+A_DATA = Annotated[str, _P("dd-mm-rrrr, np. 15-05-2027")]
+A_GOSCIE = Annotated[str, _P("np. 80")]
+A_MIASTO = Annotated[str, _P("np. Kraków")]
+A_CATERING = Annotated[str, _P("podstawowy / standardowy / premium")]
+A_TECHNIKA = Annotated[str, _P("brak / podstawowe / pełne / hybrydowe")]
+A_RABAT = Annotated[str, _P("w %, np. 10")]
+A_MAIL = Annotated[str, _P("wklej treść maila")]
+A_WYMAGANIA = Annotated[str, _P("np. klimatyczna sala, blisko centrum")]
 
 _TIERS = {"podstawowy": "basic", "podstawowa": "basic", "basic": "basic", "standardowy": "standard", "standardowa": "standard",
           "standard": "standard", "premium": "premium"}
@@ -482,7 +482,7 @@ def _pl_choice(value: str, table: dict) -> str:
 
 
 def _pl_date(value: str) -> str:
-    """dd-MM-rrrr (tez dd.MM.rrrr i dd/MM/rrrr) -> RRRR-MM-DD, format uzywany przez narzedzia; inne wartosci bez zmian."""
+    """dd-mm-rrrr (tez dd.mm.rrrr i dd/MM/rrrr) -> RRRR-MM-DD, format uzywany przez narzedzia; inne wartosci bez zmian."""
     m = re.fullmatch(r"\s*(\d{1,2})[-./](\d{1,2})[-./](\d{4})\s*", value or "")
     return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}" if m else (value or "").strip()
 
@@ -503,7 +503,7 @@ COMMON_RULES = """Zasady wspolne dla wszystkich procedur:
 - Gdy gosci jest wiecej niz 150, ochrona i OC sa obowiazkowe.
 - Gdy handlowiec uzupelni braki w czacie, zapisz je save_inquiry (z tym samym inquiry_id, jesli jest) i dokoncz pominiete kroki.
 - Styl: po polsku, jak doswiadczony doradca, z ktorym handlowiec rozmawia: mow wlasnymi slowami, pelnymi zdaniami, z odrobina osobowosci i wlasnej oceny (co polecasz, co cie niepokoi, co warto zrobic), a nie wypelniaj sztywnej formatki. Zwiezle i bez zbednych wstepow, bez powtarzania tych samych informacji w roznych miejscach, bez luznych dygresji niezwiazanych ze sprawa. Liczby wylacznie z narzedzi.
-- Daty w tekście dla handlowca pisz po polsku jako dd-MM-rrrr (np. 15-05-2027); w wywołaniach narzędzi używaj formatu RRRR-MM-DD.
+- Daty w tekście dla handlowca pisz po polsku jako dd-mm-rrrr (np. 15-05-2027); w wywołaniach narzędzi używaj formatu RRRR-MM-DD.
 - W odpowiedziach pisz po polsku, poprawnie i naturalnie, z polskimi znakami: catering podstawowy / standardowy / premium, wsparcie techniczne: brak / podstawowe / pełne / hybrydowe, zgoda managera, dział prawny. Angielskich kodów (basic, standard, full, hybrid, venue_id itp.) używaj tylko w wywołaniach narzędzi, nigdy w tekście dla handlowca.
 - Nie licz cen samodzielnie, nie rezerwuj sal i nie przyznawaj wyjątków od regulaminu.
 - Jesli blok DANE zaczyna sie od "WYBOR SPRAWY" albo "USTALENIE FIRMY", NAJPIERW zapytaj handlowca (wypisz opcje) i nie wywoluj zadnych narzedzi liczacych, eksportujacych ani zapisujacych do czasu odpowiedzi."""
