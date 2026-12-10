@@ -83,7 +83,7 @@ def main() -> int:
     existing = [c for c in cands if c.exists()]
     targets = existing or cands[:1]
     if not targets:
-        print("BLAD: nieznany system; dopisz serwer recznie wg INSTRUKCJA_URUCHOMIENIA.md")
+        print("BLAD: nieznany system; dopisz serwer recznie wg README.md")
         return 1
     entry = {"command": uv, "args": ["--directory", str(ROOT), "run", "server.py"]}
     for cfg_path in targets:

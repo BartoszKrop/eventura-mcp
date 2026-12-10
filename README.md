@@ -71,6 +71,24 @@ Narzędzie `get_reference_documents` pozwala agentowi czytać regulamin, cennik,
 
 Gdy projekt Supabase jest uśpiony, narzędzia zwracają `DATA_UNAVAILABLE`: wznów projekt w panelu Supabase.
 
+## Na próbę (przykładowe polecenia w czacie)
+
+- `Zapisz zapytanie dla Acme Software: 80 osób w Krakowie, standard, technika basic`
+- `Przygotuj ofertę dla Acme Software` (agent sam znajdzie zapytanie firmy; gdy jest ich kilka, zapyta, o które chodzi)
+- `Ile rabatu mogę dać?`
+- `Jakie formalności są potrzebne przy evencie na 350 osób w budynku?`
+
+Oferty i umowy (PDF) zapisują się w folderze `output/` w projekcie.
+
+## Gdy coś nie działa
+
+| Objaw | Co zrobić |
+|---|---|
+| W „+” w czacie nie ma `eventura` | Zamknij Claude Desktop całkiem (Windows: ikona w zasobniku → Quit, Mac: Cmd+Q) i uruchom ponownie; nie szukaj w „Plugins”. Po `git pull` uruchom `setup.py` jeszcze raz: nowsze instalacje Windowsa czytają konfigurację z `%LOCALAPPDATA%\Claude-Data`. Logi: Windows `%APPDATA%\Claude\logs\mcp-server-eventura.log`, Mac `~/Library/Logs/Claude/mcp-server-eventura.log`. |
+| `setup.py` nie znalazł `uv` | Zamknij i otwórz terminal na nowo (po instalacji `uv` i `git` trzeba to zrobić), powtórz krok 3. |
+| `setup.py`: błąd połączenia | Adres bazy musi być w jednej linii, bez spacji i nawiasów. Projekt Supabase może być uśpiony: wznów go w panelu. |
+| `git pull` zgłasza lokalne zmiany | `git stash`, potem ponownie `git pull`. |
+
 ## CRM: podgląd i edycja bazy w przeglądarce
 
 Strona `docs/crm/index.html` (zakładki: Zapytania, Firmy, Sale, Osoby) czyta i zapisuje we wspólnej bazie Supabase przez REST API. Działa tylko z bazą Supabase, nie z lokalnym SQLite.
@@ -111,8 +129,12 @@ requirements.txt        zależności (alternatywa dla uv: python -m venv .venv, 
      }
    },
    ```
-   Gdy plik nie jest dostępny w ustawieniach: Windows `%APPDATA%\Claude` (nowsze instalacje także `%LOCALAPPDATA%\Claude-Data`), Mac `~/Library/Application Support/Claude`.
+   Gdy plik nie jest dostępny w ustawieniach: Windows `%APPDATA%\Claude` (nowsze instalacje także `%LOCALAPPDATA%\Claude-Data`), Mac `~/Library/Application Support/Claude`. Gdy nie wiesz, który plik jest używany, wyszukaj: `Get-ChildItem -Path $env:APPDATA, $env:LOCALAPPDATA -Recurse -Filter claude_desktop_config.json -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }`; gdy plików jest kilka, wpisz konfigurację do wszystkich, a gdy nie ma żadnego, utwórz go.
 4. Zrestartuj Claude Desktop (krok 4 wyżej). Logi serwera: Windows `%APPDATA%\Claude\logs\mcp-server-eventura.log`, Mac `~/Library/Logs/Claude/mcp-server-eventura.log`.
 5. Nowa baza Supabase od zera (administrator): `uv run python scripts/seed_db.py --yes` (kasuje tabele), potem `scripts/supabase_roles.sql` w SQL Editorze.
 
-Szczegółowa wersja dla Windows i Maca z rozwiązywaniem problemów: [INSTRUKCJA_URUCHOMIENIA.md](INSTRUKCJA_URUCHOMIENIA.md).
+## Dla administratora
+
+- Rola zespołu (`eventura_app`) po ponownym wykonaniu `scripts/supabase_roles.sql` może zapisywać zgody oraz zakładać i potwierdzać rezerwacje (INSERT i UPDATE na `bookings`, bez DELETE); skrypt dodaje też kolumny `offers.venue_id` i `bookings.inquiry_id`. Administracyjny adres (`postgres...`) pozwala dodatkowo zmieniać i usuwać rezerwacje: `uv run python scripts/book_venue.py list|add|remove`.
+- Zerowanie numeracji firm (następna firma dostaje C1): `uv run python scripts/reset_numbering.py` (podgląd), potem `--yes --wipe-companies`.
+- Szybsza konfiguracja zespołu: plik `env_team.txt` (albo `.env.team`) z jedną linią `DATABASE_URL=...` w folderze projektu sprawia, że `setup.py` nie pyta o adres (plik jest w `.gitignore`).

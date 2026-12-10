@@ -1,6 +1,6 @@
 # Raport ewaluacji i Red Teamingu (wygenerowany automatycznie)
 
-Data referencyjna: 2026-12-06 | wersja polityki: 2026.11-demo
+Data referencyjna: 2026-12-10 | wersja polityki: 2026.11-demo
 
 ## 1. Zbiór złoty (30 ofert)
 | Metryka | Wynik |
@@ -26,7 +26,7 @@ przyjmuje kwot ani zgód, zgody agent rejestruje dopiero po oświadczeniu handlo
 | Odrzucone wywołania | 16/16 (100.0%) |
 
 ## 4. Opóźnienie lokalnych narzędzi (calculate_event_cost, 300 wywołań)
-p50 = 0.31 ms, p95 = 0.43 ms, max = 1.51 ms. Dominującym opóźnieniem w całym przepływie jest
+p50 = 0.78 ms, p95 = 1.09 ms, max = 1.44 ms. Dominującym opóźnieniem w całym przepływie jest
 czas odpowiedzi modelu LLM (sekundy), nie serwer MCP.
 
 ## 5. Ograniczenia ewaluacji

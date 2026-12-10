@@ -54,7 +54,7 @@ Granice zaufania: treść maili i pola tekstowe to dane niezaufane (sanityzacja,
 - Dystrybucja: `git clone` + `uv sync` (uv zarządza Pythonem i zależnościami z `uv.lock`).
 - Konfiguracja klienta: wpis `eventura` w `claude_desktop_config.json` (na Macu pełna ścieżka do `uv`).
 - Aktualizacja: `git pull`, `uv sync`, pełny restart Claude Desktop. Przy roli `eventura_app` ponownie wykonaj `scripts/supabase_roles.sql` (zapis zgód).
-- Pełna instrukcja: `INSTRUKCJA_URUCHOMIENIA.md`.
+- Pełna instrukcja: `README.md`.
 
 ## 6. Niezawodność i plany awaryjne
 
@@ -70,7 +70,7 @@ Granice zaufania: treść maili i pola tekstowe to dane niezaufane (sanityzacja,
 
 - Region UE dla bazy, TLS w transporcie. Do formalnego wdrożenia: umowa powierzenia (DPA) z dostawcą bazy i dostawcą modelu, ocena transferów poza EOG.
 - Minimalizacja: w bazie tylko dane niezbędne do obsługi; prawo do usunięcia i sprostowania: `scripts/gdpr_requests.py` (anonimizacja rekordu kontaktu, tokeny w ofertach zostają bez możliwości identyfikacji).
-- Sekrety: hasła i `DATABASE_URL` tylko w `.env` lokalnie, nie w repozytorium. Uwaga projektowa: w wersji demo adres bazy jest przekazywany członkom zespołu prywatnie, a hasło administratora należy zmienić po konfiguracji.
+- Sekrety: hasła i `DATABASE_URL` tylko w `.env` lokalnie, nie w repozytorium. Uwaga projektowa: w wersji demo adres bazy (z hasłem administratora) jest celowo w publicznym repozytorium (`data/shared_db_url.txt`), żeby projekt działał u prowadzącego bez konfiguracji; baza demo zostanie usunięta po obronie, w produkcji: osobne role i sekrety poza repozytorium.
 - Log audytowy: nazwa narzędzia, argumenty bez swobodnych tekstów, wynik, czas.
 
 ## 8. Koszty i skalowanie (dane wejściowe dla Osoby 3)

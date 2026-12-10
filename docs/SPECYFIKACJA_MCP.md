@@ -95,7 +95,7 @@ Zabezpieczenia: walidacja formatów (np. `V-XXX-NN`, token `Cn`), SQL parametryz
 
 ## 7. Uruchomienie i testy
 
-Instrukcja krok po kroku: `INSTRUKCJA_URUCHOMIENIA.md` (Windows i Mac) oraz README. Testy: `uv run pytest` (324 na SQLite). Ewaluacja i Red Teaming: `uv run python scripts/evaluate.py` (raport w `reports/evaluation_report.md`).
+Instrukcja krok po kroku (Windows i Mac): `README.md`. Testy: `uv run pytest` (324 na SQLite). Ewaluacja i Red Teaming: `uv run python scripts/evaluate.py` (raport w `reports/evaluation_report.md`).
 
 ## 8. Ograniczenia
 
